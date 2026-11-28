@@ -914,6 +914,14 @@ const SPOT_SEARCH_READING_ALIASES: Record<string, string> = {
   "b-speak": "ビースピーク",
   "cafe 想奈": "カフェ 想奈",
   "caf'e diane（カフェ・ダイアン）": "cafe diane",
+  "rana cafe": "ラーナカフェ",
+  "cafe del mar": "カフェ デルマ",
+  "t2lab.": "ティーツーラボ",
+  "cafe kotobuki": "カフェ コトブキ",
+  "清水魚市場 河岸の市": "shimizu fish market",
+  "route 38（ルートサンジュウハチ）": "route38",
+  "moco.sweet": "moco sweet",
+  "pizzeria sei otto": "ピッツェリア セイオット",
 };
 
 function resolveSpotReadingAlias(spotName: string): string | null {
