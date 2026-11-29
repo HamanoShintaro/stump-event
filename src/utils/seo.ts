@@ -912,16 +912,17 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
 const SPOT_SEARCH_READING_ALIASES: Record<string, string> = {
   "fudan cafe": "フダンカフェ",
   "b-speak": "ビースピーク",
-  "cafe 想奈": "カフェ 想奈",
+  "cafe 想奈": "カフェ想奈",
   "caf'e diane（カフェ・ダイアン）": "cafe diane",
   "rana cafe": "ラーナカフェ",
   "cafe del mar": "カフェ デルマ",
   "t2lab.": "ティーツーラボ",
-  "cafe kotobuki": "カフェ コトブキ",
+  "cafe kotobuki": "カフェことぶき",
   "清水魚市場 河岸の市": "shimizu fish market",
   "route 38（ルートサンジュウハチ）": "route38",
   "moco.sweet": "moco sweet",
   "pizzeria sei otto": "ピッツェリア セイオット",
+  "そば処 上代": "かみだい",
 };
 
 function resolveSpotReadingAlias(spotName: string): string | null {
@@ -1036,8 +1037,15 @@ export function buildSpotSeoMetadata(
       ? `${spotName}｜${titleParenContent} ${spotAngle}｜${rallyTitle}`
       : `${spotName}（${titleParenContent}）｜${spotAngle}｜${rallyTitle}`
     : `${spotName}｜${spotAngle}｜${rallyTitle}`;
-  const descExcerpt =
-    rawSpotDesc.length > 105 ? `${rawSpotDesc.slice(0, 105)}…` : rawSpotDesc;
+  let descExcerpt = rawSpotDesc;
+  if (rawSpotDesc.length > 125) {
+    const sliced = rawSpotDesc.slice(0, 125);
+    const lastSentenceEnd = sliced.lastIndexOf("。");
+    descExcerpt =
+      lastSentenceEnd >= 60
+        ? sliced.slice(0, lastSentenceEnd + 1)
+        : `${sliced}…`;
+  }
 
   const locParts = [shortPref || areaInfo.prefecture].filter(Boolean);
   const locSecondary = spotOverlapsArea
@@ -1068,12 +1076,32 @@ export function buildSpotSeoMetadata(
       : `${siteUrl}${imgRaw}`
     : `${siteUrl}/shuin-logo-horizontal.png`;
 
+  const compactSpotName = spotName.replace(/\s+/g, "");
+  const compactSpotAlias = spotReadingAlias
+    ? spotReadingAlias.replace(/\s+/g, "")
+    : "";
+  const extraSpotKeywords = Array.from(
+    new Set(
+      [
+        spotReadingAlias,
+        compactSpotName !== spotName ? compactSpotName : null,
+        compactSpotAlias && compactSpotAlias !== spotReadingAlias
+          ? compactSpotAlias
+          : null,
+        spotName.includes("&") ? spotName.replace(/&/g, "＆") : null,
+        spotName.toLowerCase() === "cafe kotobuki" ? "カフェ コトブキ" : null,
+        cityCore ? `${spotName} ${cityCore}` : null,
+        cleanSpotCity ? `${spotName} ${cleanSpotCity}` : null,
+      ].filter((v): v is string => Boolean(v))
+    )
+  );
+
   return {
     title: seoTitle,
     description: seoDescription,
     keywords: [
       spot.name,
-      ...(spotReadingAlias ? [spotReadingAlias] : []),
+      ...extraSpotKeywords,
       `${spot.name} 見どころ`,
       `${spot.name} 歴史`,
       `${spot.name} アクセス`,
