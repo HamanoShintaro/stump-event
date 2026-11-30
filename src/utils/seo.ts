@@ -637,8 +637,9 @@ export function extractPrefectureHubSeoInfo(
   const areaSet = new Set<string>(cached?.areaNames || []);
   const citySet = new Set<string>(cached?.cities || []);
   const categorySet = new Set<string>(cached?.categories || []);
-  const spotNames: string[] = [...(cached?.featuredSpots || [])];
+  const liveSpotNames: string[] = [];
   let liveSpotCount = 0;
+  const routeSpotLists: string[][] = [];
 
   for (const r of routesList || []) {
     const spots = Array.isArray(r.spots) ? r.spots : [];
@@ -653,12 +654,38 @@ export function extractPrefectureHubSeoInfo(
     if (r.category) {
       categorySet.add(r.category);
     }
-    for (const s of spots) {
-      if (s?.name && spotNames.length < 16 && !spotNames.includes(s.name)) {
-        spotNames.push(s.name);
-      }
+    const namesInRoute = spots
+      .map((s: any) => (typeof s?.name === "string" ? s.name.trim() : ""))
+      .filter(Boolean);
+    if (namesInRoute.length > 0) {
+      routeSpotLists.push(namesInRoute);
     }
   }
+
+  // 各ルートから代表的なスポット（駅単体より名所・店舗を優先）を1件ずつラウンドロビンで抽出し、県内各地の魅力をバランス良く訴求する
+  if (routeSpotLists.length > 0) {
+    for (const names of routeSpotLists) {
+      if (liveSpotNames.length >= 16) break;
+      const picked =
+        names.find((n) => !/駅(?:[（(][^）)]*[）)])?$/.test(n) && !liveSpotNames.includes(n)) ||
+        names.find((n) => !liveSpotNames.includes(n));
+      if (picked) {
+        liveSpotNames.push(picked);
+      }
+    }
+    for (const names of routeSpotLists) {
+      for (const n of names) {
+        if (liveSpotNames.length >= 16) break;
+        if (!liveSpotNames.includes(n)) {
+          liveSpotNames.push(n);
+        }
+      }
+      if (liveSpotNames.length >= 16) break;
+    }
+  }
+
+  const spotNames =
+    liveSpotNames.length > 0 ? liveSpotNames : [...(cached?.featuredSpots || [])];
 
   const routeCount = routesList.length || cached?.routeCount || 0;
   const spotCount = liveSpotCount || cached?.spotCount || routeCount * 5;
@@ -882,14 +909,31 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
   if (/駅(?:[（(][^）)]*[）)])?$/.test(spotName.trim())) {
     return "周辺の見どころ・徒歩マップ";
   }
-  const isDiningOrFoodShop =
-    /(?:カフェ|喫茶|cafe|restaurant|レストラン|食堂|茶屋|菓舗|菓子|パン|ベーカリー|ラーメン|そば|蕎麦|うどん|鮨|寿司|酒造|ブルワリー|朝市|市場|洋食|甘味|和菓子)/i.test(
-      spotName
-    ) ||
-    /(?:ランチ|モーニング|名物|味わえる)/.test(actualSpotDesc);
   const isFacilityOrCraftShop =
     /(?:複合施設|ファクトリーショップ|美術館|博物館|資料館|ギャラリー|工房|案内所)/.test(
       `${spotName} ${actualSpotDesc}`
+    );
+  const isBakeryShop =
+    !isFacilityOrCraftShop &&
+    /(?:ベーカリー|bakery|パン屋|パン工房|焼きたてパン|焼き立てパン|天然酵母パン|ブーランジェリー|バゲット|クロワッサン|惣菜パン|菓子パン|食パン|コッペパン|(?<![ァ-ヴー・])パン(?![ァ-ヴー]))/i.test(
+      `${spotName} ${actualSpotDesc}`
+    ) &&
+    !/(?:カフェ＆|レストラン|喫茶|蕎麦|そば|うどん|ラーメン)/.test(spotName);
+  if (isBakeryShop) {
+    if (/(?:\d{1,2}:\d{2}|営業)/.test(actualSpotDesc)) {
+      return "営業時間・焼きたてパン・アクセス";
+    }
+    if (/定休/.test(actualSpotDesc)) {
+      return "定休日・焼きたてパン・アクセス";
+    }
+    return "焼きたてパン・アクセス";
+  }
+  const isDiningOrFoodShop =
+    /(?:カフェ|喫茶|cafe|restaurant|レストラン|食堂|喰い処|食事処|茶屋|菓舗|菓子|(?<![ァ-ヴー・])パン(?![ァ-ヴー])|パン屋|パン工房|ベーカリー|bakery|ラーメン|そば|蕎麦|うどん|鮨|寿司|酒造|ブルワリー|朝市|市場|洋食|甘味|和菓子|ちくわ|餅|スイーツ|ケーキ|パティスリー|割烹|とんかつ|うなぎ|餃子)/i.test(
+      spotName
+    ) ||
+    /(?:ランチ|モーニング|名物|名産|味わえる|和洋菓子|洋菓子|和菓子|スイーツ|菓子店|菓子処|喫茶店|食事処|イタリア料理|フランス料理|郷土料理|銘菓|ちくわ|練り物|ロールケーキ|ケーキ|パン屋|ベーカリー|定食|丼もの|お土産|珈琲|手打ちそば|手打ち蕎麦)/.test(
+      actualSpotDesc
     );
   if (isDiningOrFoodShop && !isFacilityOrCraftShop) {
     if (/(?:\d{1,2}:\d{2}|営業)/.test(actualSpotDesc)) {
@@ -948,7 +992,20 @@ function resolveMatchingAreaSegment(
     );
   if (parts.length <= 1) return null;
   const haystack = `${spotAddress || ""} ${spotName}`;
-  return parts.find((part) => haystack.includes(part)) || null;
+  const exact = parts.find((part) => haystack.includes(part));
+  if (exact) return exact;
+
+  const addrWithoutPrefCity = (spotAddress || "")
+    .replace(/^(?:東京都|北海道|(?:京都|大阪)府|.{2,3}県)/, "")
+    .replace(/^[^\d\s]+?(?:市[^\d\s]+?区|[市区町村])/, "");
+  const districtHaystack = `${addrWithoutPrefCity} ${spotName}`;
+  for (const part of parts) {
+    const stripped = part.replace(/^(?:JR|新)/, "").trim();
+    if (stripped.length >= 2 && districtHaystack.includes(stripped)) {
+      return stripped;
+    }
+  }
+  return null;
 }
 
 export function buildSpotSeoMetadata(
@@ -1080,6 +1137,8 @@ export function buildSpotSeoMetadata(
   const compactSpotAlias = spotReadingAlias
     ? spotReadingAlias.replace(/\s+/g, "")
     : "";
+  const spotBaseName = spotName.replace(/[（(][^）)]*[）)]/g, "").trim();
+  const spotParenInner = (spotName.match(/[（(]([^）)]+)[）)]/) || [])[1]?.trim() || "";
   const extraSpotKeywords = Array.from(
     new Set(
       [
@@ -1088,10 +1147,25 @@ export function buildSpotSeoMetadata(
         compactSpotAlias && compactSpotAlias !== spotReadingAlias
           ? compactSpotAlias
           : null,
+        spotBaseName && spotBaseName !== spotName ? spotBaseName : null,
+        spotParenInner || null,
         spotName.includes("&") ? spotName.replace(/&/g, "＆") : null,
         spotName.toLowerCase() === "cafe kotobuki" ? "カフェ コトブキ" : null,
+        spotName.toLowerCase() === "b-speak" ? "bスピーク" : null,
+        spotName.toLowerCase() === "rana cafe" ? "ラナカフェ" : null,
+        spotName === "メフィストフェレス" ? "メフィスト 高知" : null,
         cityCore ? `${spotName} ${cityCore}` : null,
         cleanSpotCity ? `${spotName} ${cleanSpotCity}` : null,
+        spotBaseName && spotBaseName !== spotName && cityCore
+          ? `${spotBaseName} ${cityCore}`
+          : null,
+        spotBaseName && spotBaseName !== spotName && effectiveShortArea
+          ? `${spotBaseName} ${effectiveShortArea}`
+          : null,
+        spotParenInner && cityCore ? `${spotParenInner} ${cityCore}` : null,
+        spotParenInner && effectiveShortArea
+          ? `${spotParenInner} ${effectiveShortArea}`
+          : null,
       ].filter((v): v is string => Boolean(v))
     )
   );

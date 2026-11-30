@@ -1661,6 +1661,7 @@ async function discoverAreaSearchIntents(routes, gscRows, skipOverwrite = false)
           cities: new Set(),
           lines: new Set(),
           categories: new Set(),
+          routeSpotLists: [],
           spotNames: [],
           spotCount: 0,
         });
@@ -1672,11 +1673,34 @@ async function discoverAreaSearchIntents(routes, gscRows, skipOverwrite = false)
       if (localDef?.line) pEntry.lines.add(localDef.line);
       if (r.category) pEntry.categories.add(r.category);
       pEntry.spotCount += spots.length;
-      for (const s of spots) {
-        if (s?.name && pEntry.spotNames.length < 18 && !pEntry.spotNames.includes(s.name)) {
-          pEntry.spotNames.push(s.name);
+      const namesInRoute = spots
+        .map((s) => (typeof s?.name === "string" ? s.name.trim() : ""))
+        .filter(Boolean);
+      if (namesInRoute.length > 0) {
+        pEntry.routeSpotLists.push(namesInRoute);
+      }
+    }
+  }
+
+  // 都道府県ごとに各ルートから代表的なスポット（駅単体より名所・店舗を優先）を1件ずつ抽出し、県内各地の魅力をバランス良く訴求
+  for (const pEntry of prefectureMap.values()) {
+    for (const names of pEntry.routeSpotLists) {
+      if (pEntry.spotNames.length >= 18) break;
+      const picked =
+        names.find((n) => !/駅(?:[（(][^）)]*[）)])?$/.test(n) && !pEntry.spotNames.includes(n)) ||
+        names.find((n) => !pEntry.spotNames.includes(n));
+      if (picked) {
+        pEntry.spotNames.push(picked);
+      }
+    }
+    for (const names of pEntry.routeSpotLists) {
+      for (const n of names) {
+        if (pEntry.spotNames.length >= 18) break;
+        if (!pEntry.spotNames.includes(n)) {
+          pEntry.spotNames.push(n);
         }
       }
+      if (pEntry.spotNames.length >= 18) break;
     }
   }
 
