@@ -913,12 +913,16 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
     /(?:複合施設|ファクトリーショップ|美術館|博物館|資料館|ギャラリー|工房|案内所)/.test(
       `${spotName} ${actualSpotDesc}`
     );
+  const isNonBakeryRestaurantOrCafe =
+    /(?:カフェ＆|イタリアン|レストラン|喫茶|蕎麦|そば|うどん|ラーメン|食堂|食事処)/i.test(
+      `${spotName} ${actualSpotDesc}`
+    ) && !/(?:ベーカリー|bakery|パン屋|パン工房|ブーランジェリー)/i.test(spotName);
   const isBakeryShop =
     !isFacilityOrCraftShop &&
+    !isNonBakeryRestaurantOrCafe &&
     /(?:ベーカリー|bakery|パン屋|パン工房|焼きたてパン|焼き立てパン|天然酵母パン|ブーランジェリー|バゲット|クロワッサン|惣菜パン|菓子パン|食パン|コッペパン|(?<![ァ-ヴー・])パン(?![ァ-ヴー]))/i.test(
       `${spotName} ${actualSpotDesc}`
-    ) &&
-    !/(?:カフェ＆|レストラン|喫茶|蕎麦|そば|うどん|ラーメン)/.test(spotName);
+    );
   if (isBakeryShop) {
     if (/(?:\d{1,2}:\d{2}|営業)/.test(actualSpotDesc)) {
       return "営業時間・焼きたてパン・アクセス";
@@ -943,6 +947,15 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
       return "定休日・名物・アクセス";
     }
     return "名物・アクセス";
+  }
+  const isParkOrGarden =
+    /(?:公園|緑地|植物園|庭園)/.test(spotName) &&
+    /(?:入園自由|芝生広場|桜|イチョウ|銀杏|紅葉|噴水)/.test(actualSpotDesc);
+  if (isParkOrGarden) {
+    if (/入園自由/.test(actualSpotDesc)) {
+      return "入園自由・見どころ・アクセス";
+    }
+    return "見どころ・徒歩アクセス";
   }
   if (/(?:\d{1,2}:\d{2}|営業)/.test(actualSpotDesc)) {
     return "営業時間・見どころ・アクセス";
@@ -1057,22 +1070,41 @@ export function buildSpotSeoMetadata(
   const spotOverlapsArea =
     Boolean(resolvedSpotArea && spotName.includes(resolvedSpotArea)) ||
     Boolean(areaCore.length >= 2 && spotName.includes(areaCore));
+  // 「各務原市民公園」が「各務原市」を部分一致で誤検知しないよう、自治体名の直後に「民・立・営・長・議・政」が続く場合は未含有とみなす
+  const escapeRegExp = (str: string) =>
+    str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const spotContainsCity = Boolean(
+    cleanSpotCity &&
+      new RegExp(`${escapeRegExp(cleanSpotCity)}(?![民立営長議政])`).test(
+        spotName
+      )
+  );
+  const spotContainsPref = Boolean(shortPref && spotName.includes(shortPref));
 
   let spotRegionTag = "";
   if (spotOverlapsArea) {
-    if (cleanSpotCity && !spotName.includes(cleanSpotCity)) {
+    if (cleanSpotCity && !spotContainsCity) {
       spotRegionTag =
-        shortPref && !cleanSpotCity.includes(shortPref)
+        shortPref && !cleanSpotCity.includes(shortPref) && !spotContainsPref
           ? `${shortPref}・${cleanSpotCity}`
           : cleanSpotCity;
     } else {
       spotRegionTag = areaInfo.prefecture || cleanSpotCity || "";
     }
+  } else if (
+    (resolvedSpotArea === shortPref || resolvedSpotArea === areaInfo.prefecture) &&
+    cleanSpotCity
+  ) {
+    spotRegionTag =
+      shortPref && !cleanSpotCity.includes(shortPref) && !spotContainsPref
+        ? `${shortPref}・${cleanSpotCity}`
+        : cleanSpotCity;
   } else if (resolvedSpotArea) {
     spotRegionTag =
       shortPref &&
       resolvedSpotArea !== areaInfo.prefecture &&
-      !resolvedSpotArea.includes(shortPref)
+      !resolvedSpotArea.includes(shortPref) &&
+      !spotContainsPref
         ? `${shortPref}・${resolvedSpotArea}`
         : resolvedSpotArea;
   } else {
@@ -1106,7 +1138,7 @@ export function buildSpotSeoMetadata(
 
   const locParts = [shortPref || areaInfo.prefecture].filter(Boolean);
   const locSecondary = spotOverlapsArea
-    ? cleanSpotCity && !spotName.includes(cleanSpotCity)
+    ? cleanSpotCity && !spotContainsCity
       ? cleanSpotCity
       : ""
     : resolvedSpotArea;
@@ -1139,6 +1171,42 @@ export function buildSpotSeoMetadata(
     : "";
   const spotBaseName = spotName.replace(/[（(][^）)]*[）)]/g, "").trim();
   const spotParenInner = (spotName.match(/[（(]([^）)]+)[）)]/) || [])[1]?.trim() || "";
+  const spaceTokens = spotBaseName.split(/\s+/).filter(Boolean);
+  const trailingShopSegment =
+    spaceTokens.length >= 2
+      ? spaceTokens[spaceTokens.length - 1]
+      : "";
+  const genericTrailingWords = new Set([
+    "本店",
+    "支店",
+    "駅前店",
+    "総本店",
+    "店",
+    "駅",
+    "公園",
+    "カフェ",
+  ]);
+  const extractedShopCore =
+    trailingShopSegment.length >= 2 &&
+    !genericTrailingWords.has(trailingShopSegment) &&
+    !/^[a-zA-Z0-9.&'-]+$/.test(trailingShopSegment)
+      ? trailingShopSegment
+      : "";
+  const noMiddleDotCore = extractedShopCore.includes("・")
+    ? extractedShopCore.replace(/・/g, "")
+    : "";
+  const prefPrefixToStrip =
+    areaInfo.prefecture && spotBaseName.startsWith(areaInfo.prefecture)
+      ? areaInfo.prefecture
+      : shortPref &&
+          spotBaseName.startsWith(shortPref) &&
+          !/^[都府県]/.test(spotBaseName.slice(shortPref.length))
+        ? shortPref
+        : "";
+  const noPrefPrefixName =
+    prefPrefixToStrip && spotBaseName.length > prefPrefixToStrip.length + 2
+      ? spotBaseName.slice(prefPrefixToStrip.length).trim()
+      : "";
   const extraSpotKeywords = Array.from(
     new Set(
       [
@@ -1149,13 +1217,28 @@ export function buildSpotSeoMetadata(
           : null,
         spotBaseName && spotBaseName !== spotName ? spotBaseName : null,
         spotParenInner || null,
+        extractedShopCore || null,
+        noMiddleDotCore || null,
+        noPrefPrefixName || null,
         spotName.includes("&") ? spotName.replace(/&/g, "＆") : null,
         spotName.toLowerCase() === "cafe kotobuki" ? "カフェ コトブキ" : null,
+        spotName.toLowerCase() === "cafe du mbf" ? "カフェ ドゥ エムビーエフ" : null,
         spotName.toLowerCase() === "b-speak" ? "bスピーク" : null,
         spotName.toLowerCase() === "rana cafe" ? "ラナカフェ" : null,
         spotName === "メフィストフェレス" ? "メフィスト 高知" : null,
         cityCore ? `${spotName} ${cityCore}` : null,
         cleanSpotCity ? `${spotName} ${cleanSpotCity}` : null,
+        extractedShopCore && cityCore ? `${extractedShopCore} ${cityCore}` : null,
+        extractedShopCore && effectiveShortArea
+          ? `${extractedShopCore} ${effectiveShortArea}`
+          : null,
+        noMiddleDotCore && cityCore ? `${noMiddleDotCore} ${cityCore}` : null,
+        noMiddleDotCore && effectiveShortArea
+          ? `${noMiddleDotCore} ${effectiveShortArea}`
+          : null,
+        noPrefPrefixName && effectiveShortArea
+          ? `${noPrefPrefixName} ${effectiveShortArea}`
+          : null,
         spotBaseName && spotBaseName !== spotName && cityCore
           ? `${spotBaseName} ${cityCore}`
           : null,
