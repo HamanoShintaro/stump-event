@@ -1294,6 +1294,9 @@ const NOISE_PATTERNS = [
   /島田\s*雅彦/,
   /雅彦/,
   /別れる/,
+  /街コン/,
+  /婚\s*活/,
+  /遊び場\s*大人/,
 ];
 
 const NON_TARGET_GSC_PATTERNS = [

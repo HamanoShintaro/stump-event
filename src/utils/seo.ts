@@ -957,6 +957,15 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
     }
     return "見どころ・徒歩アクセス";
   }
+  const freeEntryMatch = actualSpotDesc.match(
+    /(入場無料|入館無料|入園無料|拝観無料)/
+  );
+  if (freeEntryMatch) {
+    if (/(?:\d{1,2}:\d{2}|営業)/.test(actualSpotDesc)) {
+      return `営業時間・${freeEntryMatch[1]}・アクセス`;
+    }
+    return `${freeEntryMatch[1]}・見どころ・アクセス`;
+  }
   if (/(?:\d{1,2}:\d{2}|営業)/.test(actualSpotDesc)) {
     return "営業時間・見どころ・アクセス";
   }
@@ -1172,6 +1181,16 @@ export function buildSpotSeoMetadata(
   const spotBaseName = spotName.replace(/[（(][^）)]*[）)]/g, "").trim();
   const spotParenInner = (spotName.match(/[（(]([^）)]+)[）)]/) || [])[1]?.trim() || "";
   const spaceTokens = spotBaseName.split(/\s+/).filter(Boolean);
+  const leadingShopPrefixRe =
+    /^(?:そば処|うどん処|お食事処|食事処|食べ処|喰処|喰い処|御菓子司|菓子司|和菓子処|老舗|手打ちそば|手打ち蕎麦|ラーメン|ベーカリー|パン工房|カフェ|喫茶|コーヒーショップ|珈琲|レストラン|パティスリー|ひだまり小路)$/;
+  const branchSuffixRe = /^.+?(?:本店|支店|駅前店|総本店|店)$/;
+  const withoutLeadingPrefix =
+    spaceTokens.length >= 2 && leadingShopPrefixRe.test(spaceTokens[0])
+      ? spaceTokens.slice(1).join(" ")
+      : "";
+  const withoutLeadingPrefixCompact = withoutLeadingPrefix
+    ? withoutLeadingPrefix.replace(/\s+/g, "")
+    : "";
   const trailingShopSegment =
     spaceTokens.length >= 2
       ? spaceTokens[spaceTokens.length - 1]
@@ -1186,11 +1205,16 @@ export function buildSpotSeoMetadata(
     "公園",
     "カフェ",
   ]);
+  const candidateCoreSegment =
+    spaceTokens.length >= 3 && branchSuffixRe.test(trailingShopSegment)
+      ? spaceTokens[spaceTokens.length - 2]
+      : trailingShopSegment;
   const extractedShopCore =
-    trailingShopSegment.length >= 2 &&
-    !genericTrailingWords.has(trailingShopSegment) &&
-    !/^[a-zA-Z0-9.&'-]+$/.test(trailingShopSegment)
-      ? trailingShopSegment
+    candidateCoreSegment.length >= 2 &&
+    !genericTrailingWords.has(candidateCoreSegment) &&
+    !branchSuffixRe.test(candidateCoreSegment) &&
+    !/^[a-zA-Z0-9.&'-]+$/.test(candidateCoreSegment)
+      ? candidateCoreSegment
       : "";
   const noMiddleDotCore = extractedShopCore.includes("・")
     ? extractedShopCore.replace(/・/g, "")
@@ -1217,6 +1241,11 @@ export function buildSpotSeoMetadata(
           : null,
         spotBaseName && spotBaseName !== spotName ? spotBaseName : null,
         spotParenInner || null,
+        withoutLeadingPrefix || null,
+        withoutLeadingPrefixCompact &&
+        withoutLeadingPrefixCompact !== withoutLeadingPrefix
+          ? withoutLeadingPrefixCompact
+          : null,
         extractedShopCore || null,
         noMiddleDotCore || null,
         noPrefPrefixName || null,
@@ -1226,8 +1255,14 @@ export function buildSpotSeoMetadata(
         spotName.toLowerCase() === "b-speak" ? "bスピーク" : null,
         spotName.toLowerCase() === "rana cafe" ? "ラナカフェ" : null,
         spotName === "メフィストフェレス" ? "メフィスト 高知" : null,
+        ...(spotName === "喰処 つかもと（つかもと食堂）"
+          ? ["塚本食堂", "西神楽 塚本食堂", "つかもと食堂 西神楽"]
+          : []),
         cityCore ? `${spotName} ${cityCore}` : null,
         cleanSpotCity ? `${spotName} ${cleanSpotCity}` : null,
+        withoutLeadingPrefixCompact && cityCore
+          ? `${withoutLeadingPrefixCompact} ${cityCore}`
+          : null,
         extractedShopCore && cityCore ? `${extractedShopCore} ${cityCore}` : null,
         extractedShopCore && effectiveShortArea
           ? `${extractedShopCore} ${effectiveShortArea}`
