@@ -1318,6 +1318,9 @@ const NON_TARGET_GSC_PATTERNS = [
   /定期代|定期券/,
   /天気/,
   /買取|査定|売却/,
+  /街コン/,
+  /婚\s*活/,
+  /遊び場\s*大人/,
 ];
 
 function isExcludedGscQuery(q) {

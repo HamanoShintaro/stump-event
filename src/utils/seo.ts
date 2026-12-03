@@ -907,6 +907,9 @@ export function buildPrefectureHubJsonLd(
 
 function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string {
   if (/駅(?:[（(][^）)]*[）)])?$/.test(spotName.trim())) {
+    if (/足湯/.test(actualSpotDesc)) {
+      return "足湯・周辺の見どころ・徒歩マップ";
+    }
     return "周辺の見どころ・徒歩マップ";
   }
   const isFacilityOrCraftShop =
@@ -932,6 +935,24 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
     }
     return "焼きたてパン・アクセス";
   }
+  const isJapaneseConfectioneryShop =
+    !isFacilityOrCraftShop &&
+    !/(?:カフェ|喫茶|cafe|restaurant|レストラン|食堂|喰い処|喰処|食べ処|食事処|ラーメン|そば|蕎麦|うどん)/i.test(
+      `${spotName} ${actualSpotDesc}`
+    ) &&
+    /(?:御菓子司|菓子司|和菓子処|和洋菓子|和菓子|菓舗)/.test(
+      `${spotName} ${actualSpotDesc}`
+    );
+  if (isJapaneseConfectioneryShop) {
+    const sweetLabel = /和洋菓子/.test(actualSpotDesc) ? "和洋菓子" : "和菓子";
+    if (/(?:\d{1,2}:\d{2}|営業)/.test(actualSpotDesc)) {
+      return `営業時間・${sweetLabel}・アクセス`;
+    }
+    if (/定休/.test(actualSpotDesc)) {
+      return `定休日・${sweetLabel}・アクセス`;
+    }
+    return `${sweetLabel}・アクセス`;
+  }
   const isDiningOrFoodShop =
     /(?:カフェ|喫茶|cafe|restaurant|レストラン|食堂|喰い処|食事処|茶屋|菓舗|菓子|(?<![ァ-ヴー・])パン(?![ァ-ヴー])|パン屋|パン工房|ベーカリー|bakery|ラーメン|そば|蕎麦|うどん|鮨|寿司|酒造|ブルワリー|朝市|市場|洋食|甘味|和菓子|ちくわ|餅|スイーツ|ケーキ|パティスリー|割烹|とんかつ|うなぎ|餃子)/i.test(
       spotName
@@ -940,13 +961,30 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
       actualSpotDesc
     );
   if (isDiningOrFoodShop && !isFacilityOrCraftShop) {
+    const spotNameHasCafeWord =
+      /(?:カフェ|喫茶|珈琲|コーヒー|cafe|coffee|茶屋)/i.test(spotName);
+    let diningFocus = "名物";
+    if (!spotNameHasCafeWord && /(?:喫茶店|純喫茶)/.test(actualSpotDesc)) {
+      diningFocus = "喫茶";
+    } else if (
+      !spotNameHasCafeWord &&
+      /(?:カフェ|cafe)/i.test(actualSpotDesc) &&
+      !/(?:名物|銘菓)/.test(actualSpotDesc)
+    ) {
+      diningFocus = "カフェ";
+    } else if (
+      /ランチ/.test(actualSpotDesc) &&
+      !/(?:名物|銘菓)/.test(actualSpotDesc)
+    ) {
+      diningFocus = "ランチ";
+    }
     if (/(?:\d{1,2}:\d{2}|営業)/.test(actualSpotDesc)) {
-      return "営業時間・名物・アクセス";
+      return `営業時間・${diningFocus}・アクセス`;
     }
     if (/定休/.test(actualSpotDesc)) {
-      return "定休日・名物・アクセス";
+      return `定休日・${diningFocus}・アクセス`;
     }
-    return "名物・アクセス";
+    return `${diningFocus}・アクセス`;
   }
   const isParkOrGarden =
     /(?:公園|緑地|植物園|庭園)/.test(spotName) &&
@@ -958,7 +996,7 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
     return "見どころ・徒歩アクセス";
   }
   const freeEntryMatch = actualSpotDesc.match(
-    /(入場無料|入館無料|入園無料|拝観無料)/
+    /(入場無料|入館無料|入園無料|拝観無料|参拝自由)/
   );
   if (freeEntryMatch) {
     if (/(?:\d{1,2}:\d{2}|営業)/.test(actualSpotDesc)) {
@@ -1127,7 +1165,15 @@ export function buildSpotSeoMetadata(
     `${areaInfo.fullAreaLabel}の街歩きルート「${rallyTitle}」第${spotOrder}スポット。`;
   const spotAngle = resolveSpotTitleAngle(spotName, actualSpotDesc);
   const spotHasParen = /[（(].*[)）]/.test(spotName);
-  const titleParenContent = [spotReadingAlias, spotRegionTag]
+  const compactRegionForAlias =
+    spotReadingAlias &&
+    resolvedSpotArea &&
+    resolvedSpotArea !== areaInfo.prefecture &&
+    resolvedSpotArea !== shortPref &&
+    spotRegionTag.startsWith(`${shortPref}・`)
+      ? resolvedSpotArea
+      : spotRegionTag;
+  const titleParenContent = [spotReadingAlias, compactRegionForAlias]
     .filter(Boolean)
     .join("／");
   const seoTitle = titleParenContent
@@ -1182,7 +1228,7 @@ export function buildSpotSeoMetadata(
   const spotParenInner = (spotName.match(/[（(]([^）)]+)[）)]/) || [])[1]?.trim() || "";
   const spaceTokens = spotBaseName.split(/\s+/).filter(Boolean);
   const leadingShopPrefixRe =
-    /^(?:そば処|うどん処|お食事処|食事処|食べ処|喰処|喰い処|御菓子司|菓子司|和菓子処|老舗|手打ちそば|手打ち蕎麦|ラーメン|ベーカリー|パン工房|カフェ|喫茶|コーヒーショップ|珈琲|レストラン|パティスリー|ひだまり小路)$/;
+    /^(?:そば処|うどん処|お食事処|食事処|食べ処|喰処|喰い処|御菓子司|菓子司|和菓子処|老舗|手打ちそば|手打ち蕎麦|手打ち蕎麦処|蕎麦|うどん|ラーメン|ベーカリー|パン工房|カフェサロン|カフェ|喫茶|コーヒーショップ|珈琲|レストラン|パティスリー|ひだまり小路)$/;
   const branchSuffixRe = /^.+?(?:本店|支店|駅前店|総本店|店)$/;
   const withoutLeadingPrefix =
     spaceTokens.length >= 2 && leadingShopPrefixRe.test(spaceTokens[0])
