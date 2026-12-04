@@ -953,6 +953,23 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
     }
     return `${sweetLabel}・アクセス`;
   }
+  const isWesternConfectioneryShop =
+    !isFacilityOrCraftShop &&
+    !/(?:カフェ|喫茶|cafe|restaurant|レストラン|食堂|喰い処|喰処|食べ処|食事処|ラーメン|そば|蕎麦|うどん|ベーカリー|パン屋|パン工房)/i.test(
+      `${spotName} ${actualSpotDesc}`
+    ) &&
+    /(?:パティスリー|patisserie|洋菓子|ケーキ|タルト|ロールケーキ)/i.test(
+      `${spotName} ${actualSpotDesc}`
+    );
+  if (isWesternConfectioneryShop) {
+    if (/(?:\d{1,2}:\d{2}|営業)/.test(actualSpotDesc)) {
+      return "営業時間・洋菓子・アクセス";
+    }
+    if (/定休/.test(actualSpotDesc)) {
+      return "定休日・洋菓子・アクセス";
+    }
+    return "洋菓子・アクセス";
+  }
   const isDiningOrFoodShop =
     /(?:カフェ|喫茶|cafe|restaurant|レストラン|食堂|喰い処|食事処|茶屋|菓舗|菓子|(?<![ァ-ヴー・])パン(?![ァ-ヴー])|パン屋|パン工房|ベーカリー|bakery|ラーメン|そば|蕎麦|うどん|鮨|寿司|酒造|ブルワリー|朝市|市場|洋食|甘味|和菓子|ちくわ|餅|スイーツ|ケーキ|パティスリー|割烹|とんかつ|うなぎ|餃子)/i.test(
       spotName
@@ -973,10 +990,28 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
     ) {
       diningFocus = "カフェ";
     } else if (
+      /直売所/.test(actualSpotDesc) &&
+      !/(?:名物|銘菓)/.test(actualSpotDesc)
+    ) {
+      diningFocus = "直売所";
+    } else if (
       /ランチ/.test(actualSpotDesc) &&
       !/(?:名物|銘菓)/.test(actualSpotDesc)
     ) {
       diningFocus = "ランチ";
+    } else if (
+      !/(?:名物|銘菓)/.test(actualSpotDesc) &&
+      /(?:珈琲|コーヒー|紅茶|茶葉|喫茶|カフェ|スイーツ|ケーキ)/.test(
+        actualSpotDesc
+      )
+    ) {
+      if (/お土産/.test(actualSpotDesc)) {
+        diningFocus = "お土産";
+      } else if (/(?:喫茶店|純喫茶|洋食)/.test(actualSpotDesc)) {
+        diningFocus = "喫茶";
+      } else {
+        diningFocus = "メニュー";
+      }
     }
     if (/(?:\d{1,2}:\d{2}|営業)/.test(actualSpotDesc)) {
       return `営業時間・${diningFocus}・アクセス`;
@@ -1027,6 +1062,7 @@ const SPOT_SEARCH_READING_ALIASES: Record<string, string> = {
   "moco.sweet": "moco sweet",
   "pizzeria sei otto": "ピッツェリア セイオット",
   "そば処 上代": "かみだい",
+  "cafe & grill ゼロポイント": "カフェアンドグリルゼロポイント",
 };
 
 function resolveSpotReadingAlias(spotName: string): string | null {
@@ -1228,7 +1264,7 @@ export function buildSpotSeoMetadata(
   const spotParenInner = (spotName.match(/[（(]([^）)]+)[）)]/) || [])[1]?.trim() || "";
   const spaceTokens = spotBaseName.split(/\s+/).filter(Boolean);
   const leadingShopPrefixRe =
-    /^(?:そば処|うどん処|お食事処|食事処|食べ処|喰処|喰い処|御菓子司|菓子司|和菓子処|老舗|手打ちそば|手打ち蕎麦|手打ち蕎麦処|蕎麦|うどん|ラーメン|ベーカリー|パン工房|カフェサロン|カフェ|喫茶|コーヒーショップ|珈琲|レストラン|パティスリー|ひだまり小路)$/;
+    /^(?:そば処|うどん処|お食事処|食事処|食べ処|喰処|喰い処|御菓子司|御菓子処|菓子司|和菓子処|老舗|手打ちそば|手打ち蕎麦|手打ち蕎麦処|蕎麦|うどん|ラーメン|ベーカリー|パン工房|カフェサロン|カフェ|喫茶|コーヒーショップ|珈琲|レストラン|パティスリー|ひだまり小路)$/;
   const branchSuffixRe = /^.+?(?:本店|支店|駅前店|総本店|店)$/;
   const withoutLeadingPrefix =
     spaceTokens.length >= 2 && leadingShopPrefixRe.test(spaceTokens[0])
