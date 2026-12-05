@@ -244,6 +244,7 @@ export interface RouteAreaSeoInfo {
   titleHook: string;
   subHook: string;
   topSearchKeywords: string[];
+  gscTopQueries: string[];
   spotNames: string[];
   budgetLabel: string;
 }
@@ -333,6 +334,10 @@ export function extractRouteAreaInfo(
         ];
 
   const shortAreaName = formatShortAreaLabel(areaName) || areaName;
+  const gscTopQueries =
+    matchedEntry?.gscTopQueries && matchedEntry.gscTopQueries.length > 0
+      ? matchedEntry.gscTopQueries
+      : [];
 
   return {
     areaName,
@@ -344,6 +349,7 @@ export function extractRouteAreaInfo(
     titleHook,
     subHook,
     topSearchKeywords,
+    gscTopQueries,
     spotNames,
     budgetLabel,
   };
@@ -906,69 +912,84 @@ export function buildPrefectureHubJsonLd(
 }
 
 function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string {
+  const hasFixedHoliday = /定休/.test(actualSpotDesc.replace(/不定休/g, ""));
   if (/駅(?:[（(][^）)]*[）)])?$/.test(spotName.trim())) {
     if (/足湯/.test(actualSpotDesc)) {
       return "足湯・周辺の見どころ・徒歩マップ";
     }
     return "周辺の見どころ・徒歩マップ";
   }
-  const isFacilityOrCraftShop =
-    /(?:複合施設|ファクトリーショップ|美術館|博物館|資料館|ギャラリー|工房|案内所)/.test(
-      `${spotName} ${actualSpotDesc}`
+  const combinedText = `${spotName} ${actualSpotDesc}`;
+  const hasCraftWorkshop =
+    /工房/.test(combinedText) &&
+    !/(?:パン|菓子|ケーキ|スイーツ|珈琲|コーヒー|麺|そば|蕎麦|うどん|チーズ|味噌)工房/.test(
+      combinedText
     );
+  const isFacilityOrCraftShop =
+    /(?:複合施設|ファクトリーショップ|美術館|博物館|資料館|ギャラリー|案内所)/.test(
+      combinedText
+    ) || hasCraftWorkshop;
   const isNonBakeryRestaurantOrCafe =
     /(?:カフェ＆|イタリアン|レストラン|喫茶|蕎麦|そば|うどん|ラーメン|食堂|食事処)/i.test(
-      `${spotName} ${actualSpotDesc}`
+      combinedText
     ) && !/(?:ベーカリー|bakery|パン屋|パン工房|ブーランジェリー)/i.test(spotName);
   const isBakeryShop =
     !isFacilityOrCraftShop &&
     !isNonBakeryRestaurantOrCafe &&
     /(?:ベーカリー|bakery|パン屋|パン工房|焼きたてパン|焼き立てパン|天然酵母パン|ブーランジェリー|バゲット|クロワッサン|惣菜パン|菓子パン|食パン|コッペパン|(?<![ァ-ヴー・])パン(?![ァ-ヴー]))/i.test(
-      `${spotName} ${actualSpotDesc}`
+      combinedText
     );
   if (isBakeryShop) {
     if (/(?:\d{1,2}:\d{2}|営業)/.test(actualSpotDesc)) {
       return "営業時間・焼きたてパン・アクセス";
     }
-    if (/定休/.test(actualSpotDesc)) {
+    if (hasFixedHoliday) {
       return "定休日・焼きたてパン・アクセス";
     }
     return "焼きたてパン・アクセス";
   }
+  const spotHasWagashiName = /(?:御菓子司|菓子司|和菓子|菓舗)/.test(spotName);
   const isJapaneseConfectioneryShop =
     !isFacilityOrCraftShop &&
-    !/(?:カフェ|喫茶|cafe|restaurant|レストラン|食堂|喰い処|喰処|食べ処|食事処|ラーメン|そば|蕎麦|うどん)/i.test(
-      `${spotName} ${actualSpotDesc}`
-    ) &&
-    /(?:御菓子司|菓子司|和菓子処|和洋菓子|和菓子|菓舗)/.test(
-      `${spotName} ${actualSpotDesc}`
-    );
+    (spotHasWagashiName ||
+      !/(?:カフェ|喫茶|cafe|restaurant|レストラン|食堂|喰い処|喰処|食べ処|食事処|ラーメン|そば|蕎麦|うどん)/i.test(
+        combinedText
+      )) &&
+    /(?:御菓子司|菓子司|和菓子処|和洋菓子|和菓子|菓舗)/.test(combinedText);
   if (isJapaneseConfectioneryShop) {
     const sweetLabel = /和洋菓子/.test(actualSpotDesc) ? "和洋菓子" : "和菓子";
+    const withCafe = spotHasWagashiName && /(?:カフェ|喫茶)/.test(actualSpotDesc);
+    const label = withCafe ? `${sweetLabel}・喫茶` : sweetLabel;
     if (/(?:\d{1,2}:\d{2}|営業)/.test(actualSpotDesc)) {
-      return `営業時間・${sweetLabel}・アクセス`;
+      return `営業時間・${label}・アクセス`;
     }
-    if (/定休/.test(actualSpotDesc)) {
-      return `定休日・${sweetLabel}・アクセス`;
+    if (hasFixedHoliday) {
+      return `定休日・${label}・アクセス`;
     }
-    return `${sweetLabel}・アクセス`;
+    return `${label}・アクセス`;
   }
+  const spotHasPatisserieName = /(?:パティスリー|patisserie|洋菓子|ケーキ|タルト)/i.test(
+    spotName
+  );
   const isWesternConfectioneryShop =
     !isFacilityOrCraftShop &&
-    !/(?:カフェ|喫茶|cafe|restaurant|レストラン|食堂|喰い処|喰処|食べ処|食事処|ラーメン|そば|蕎麦|うどん|ベーカリー|パン屋|パン工房)/i.test(
-      `${spotName} ${actualSpotDesc}`
-    ) &&
+    (spotHasPatisserieName ||
+      !/(?:カフェ|喫茶|cafe|restaurant|レストラン|食堂|喰い処|喰処|食べ処|食事処|ラーメン|そば|蕎麦|うどん|ベーカリー|パン屋|パン工房)/i.test(
+        combinedText
+      )) &&
     /(?:パティスリー|patisserie|洋菓子|ケーキ|タルト|ロールケーキ)/i.test(
-      `${spotName} ${actualSpotDesc}`
+      combinedText
     );
   if (isWesternConfectioneryShop) {
+    const withCafe = spotHasPatisserieName && /(?:カフェ|cafe)/i.test(actualSpotDesc);
+    const label = withCafe ? "洋菓子・カフェ" : "洋菓子";
     if (/(?:\d{1,2}:\d{2}|営業)/.test(actualSpotDesc)) {
-      return "営業時間・洋菓子・アクセス";
+      return `営業時間・${label}・アクセス`;
     }
-    if (/定休/.test(actualSpotDesc)) {
-      return "定休日・洋菓子・アクセス";
+    if (hasFixedHoliday) {
+      return `定休日・${label}・アクセス`;
     }
-    return "洋菓子・アクセス";
+    return `${label}・アクセス`;
   }
   const isDiningOrFoodShop =
     /(?:カフェ|喫茶|cafe|restaurant|レストラン|食堂|喰い処|食事処|茶屋|菓舗|菓子|(?<![ァ-ヴー・])パン(?![ァ-ヴー])|パン屋|パン工房|ベーカリー|bakery|ラーメン|そば|蕎麦|うどん|鮨|寿司|酒造|ブルワリー|朝市|市場|洋食|甘味|和菓子|ちくわ|餅|スイーツ|ケーキ|パティスリー|割烹|とんかつ|うなぎ|餃子)/i.test(
@@ -1007,6 +1028,8 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
     ) {
       if (/お土産/.test(actualSpotDesc)) {
         diningFocus = "お土産";
+      } else if (/スイーツ/.test(actualSpotDesc)) {
+        diningFocus = "スイーツ";
       } else if (/(?:喫茶店|純喫茶|洋食)/.test(actualSpotDesc)) {
         diningFocus = "喫茶";
       } else {
@@ -1016,7 +1039,7 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
     if (/(?:\d{1,2}:\d{2}|営業)/.test(actualSpotDesc)) {
       return `営業時間・${diningFocus}・アクセス`;
     }
-    if (/定休/.test(actualSpotDesc)) {
+    if (hasFixedHoliday) {
       return `定休日・${diningFocus}・アクセス`;
     }
     return `${diningFocus}・アクセス`;
@@ -1042,7 +1065,7 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
   if (/(?:\d{1,2}:\d{2}|営業)/.test(actualSpotDesc)) {
     return "営業時間・見どころ・アクセス";
   }
-  if (/定休/.test(actualSpotDesc)) {
+  if (hasFixedHoliday) {
     return "定休日・見どころ・アクセス";
   }
   return "見どころ・アクセス";
@@ -1063,6 +1086,7 @@ const SPOT_SEARCH_READING_ALIASES: Record<string, string> = {
   "pizzeria sei otto": "ピッツェリア セイオット",
   "そば処 上代": "かみだい",
   "cafe & grill ゼロポイント": "カフェアンドグリルゼロポイント",
+  "天然酵母パン nichi": "ニチ",
 };
 
 function resolveSpotReadingAlias(spotName: string): string | null {
@@ -1196,6 +1220,40 @@ export function buildSpotSeoMetadata(
 
   const actualSpotDesc =
     typeof spot?.description === "string" ? spot.description.trim() : "";
+
+  const gscHasCityForSpot =
+    Boolean(cleanSpotCity && cityCore.length >= 2) &&
+    areaInfo.gscTopQueries.some(
+      (q) =>
+        q.includes(cityCore) &&
+        (q.includes(spotName.replace(/\s+/g, "")) ||
+          spotName
+            .split(/\s+/)
+            .some((tok: string) => tok.length >= 2 && q.includes(tok)))
+    );
+  const descCityOnly = Boolean(
+    cityCore.length >= 2 &&
+      actualSpotDesc.includes(cityCore) &&
+      resolvedSpotArea &&
+      !actualSpotDesc.includes(resolvedSpotArea)
+  );
+  if (
+    cleanSpotCity &&
+    cityCore.length >= 2 &&
+    !spotOverlapsArea &&
+    resolvedSpotArea &&
+    !resolvedSpotArea.includes(cityCore) &&
+    !spotName.includes(cityCore) &&
+    !rallyTitle.includes(cityCore) &&
+    !/(?:空港|温泉|港|海岸|公園|大社|神社|城下町?)$/.test(resolvedSpotArea) &&
+    (gscHasCityForSpot || descCityOnly)
+  ) {
+    spotRegionTag =
+      shortPref && !cleanSpotCity.includes(shortPref) && !spotContainsPref
+        ? `${shortPref}・${cleanSpotCity}・${resolvedSpotArea}`
+        : `${cleanSpotCity}・${resolvedSpotArea}`;
+  }
+
   const rawSpotDesc =
     actualSpotDesc ||
     `${areaInfo.fullAreaLabel}の街歩きルート「${rallyTitle}」第${spotOrder}スポット。`;
