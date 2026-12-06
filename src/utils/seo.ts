@@ -912,7 +912,9 @@ export function buildPrefectureHubJsonLd(
 }
 
 function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string {
-  const hasFixedHoliday = /定休/.test(actualSpotDesc.replace(/不定休/g, ""));
+  const hasFixedHoliday = /(?:定休|(?:月|火|水|木|金|土|日|祝)曜?休)/.test(
+    actualSpotDesc.replace(/不定休/g, "")
+  );
   if (/駅(?:[（(][^）)]*[）)])?$/.test(spotName.trim())) {
     if (/足湯/.test(actualSpotDesc)) {
       return "足湯・周辺の見どころ・徒歩マップ";
@@ -948,14 +950,18 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
     }
     return "焼きたてパン・アクセス";
   }
-  const spotHasWagashiName = /(?:御菓子司|菓子司|和菓子|菓舗)/.test(spotName);
+  const spotHasWagashiName = /(?:御菓子司|御菓子処|菓子司|和菓子司|和菓子処|和菓子店|和菓子|菓舗)/.test(
+    spotName
+  );
   const isJapaneseConfectioneryShop =
     !isFacilityOrCraftShop &&
     (spotHasWagashiName ||
       !/(?:カフェ|喫茶|cafe|restaurant|レストラン|食堂|喰い処|喰処|食べ処|食事処|ラーメン|そば|蕎麦|うどん)/i.test(
         combinedText
       )) &&
-    /(?:御菓子司|菓子司|和菓子処|和洋菓子|和菓子|菓舗)/.test(combinedText);
+    /(?:御菓子司|御菓子処|菓子司|和菓子司|和菓子処|和菓子店|和洋菓子|和菓子|菓舗)/.test(
+      combinedText
+    );
   if (isJapaneseConfectioneryShop) {
     const sweetLabel = /和洋菓子/.test(actualSpotDesc) ? "和洋菓子" : "和菓子";
     const withCafe = spotHasWagashiName && /(?:カフェ|喫茶)/.test(actualSpotDesc);
@@ -1062,6 +1068,18 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
     }
     return `${freeEntryMatch[1]}・見どころ・アクセス`;
   }
+  const heritageMatch = actualSpotDesc.match(
+    /(国宝|重要文化財|登録有形文化財|有形文化財|史跡|世界遺産)/
+  );
+  if (heritageMatch) {
+    if (/(?:\d{1,2}:\d{2}|営業)/.test(actualSpotDesc)) {
+      return `営業時間・${heritageMatch[1]}・アクセス`;
+    }
+    if (hasFixedHoliday) {
+      return `定休日・${heritageMatch[1]}・アクセス`;
+    }
+    return `${heritageMatch[1]}・見どころ・アクセス`;
+  }
   if (/(?:\d{1,2}:\d{2}|営業)/.test(actualSpotDesc)) {
     return "営業時間・見どころ・アクセス";
   }
@@ -1153,7 +1171,7 @@ export function buildSpotSeoMetadata(
     ? stripCountyPrefix(areaInfo.cityName)
     : "";
   const cityCore = cleanSpotCity
-    ? cleanSpotCity.replace(/[市区町村]$/, "")
+    ? cleanSpotCity.replace(/市[^\d\s]+?区$/, "").replace(/[市区町村]$/, "")
     : "";
   const matchedSegment = resolveMatchingAreaSegment(
     areaInfo.areaName,
@@ -1322,7 +1340,7 @@ export function buildSpotSeoMetadata(
   const spotParenInner = (spotName.match(/[（(]([^）)]+)[）)]/) || [])[1]?.trim() || "";
   const spaceTokens = spotBaseName.split(/\s+/).filter(Boolean);
   const leadingShopPrefixRe =
-    /^(?:そば処|うどん処|お食事処|食事処|食べ処|喰処|喰い処|御菓子司|御菓子処|菓子司|和菓子処|老舗|手打ちそば|手打ち蕎麦|手打ち蕎麦処|蕎麦|うどん|ラーメン|ベーカリー|パン工房|カフェサロン|カフェ|喫茶|コーヒーショップ|珈琲|レストラン|パティスリー|ひだまり小路)$/;
+    /^(?:そば処|うどん処|お食事処|食事処|食べ処|喰処|喰い処|御菓子司|御菓子処|菓子司|和菓子司|和菓子処|和菓子店|老舗|手打ちそば|手打ち蕎麦|手打ち蕎麦処|蕎麦|うどん|ラーメン|ベーカリー|パン工房|カフェサロン|カフェ|喫茶|コーヒーショップ|珈琲|レストラン|パティスリー|ひだまり小路)$/;
   const branchSuffixRe = /^.+?(?:本店|支店|駅前店|総本店|店)$/;
   const withoutLeadingPrefix =
     spaceTokens.length >= 2 && leadingShopPrefixRe.test(spaceTokens[0])
@@ -1331,6 +1349,10 @@ export function buildSpotSeoMetadata(
   const withoutLeadingPrefixCompact = withoutLeadingPrefix
     ? withoutLeadingPrefix.replace(/\s+/g, "")
     : "";
+  const prefixWithCompactTail =
+    spaceTokens.length >= 3 && leadingShopPrefixRe.test(spaceTokens[0])
+      ? `${spaceTokens[0]} ${spaceTokens.slice(1).join("")}`
+      : "";
   const trailingShopSegment =
     spaceTokens.length >= 2
       ? spaceTokens[spaceTokens.length - 1]
@@ -1346,16 +1368,21 @@ export function buildSpotSeoMetadata(
     "カフェ",
   ]);
   const candidateCoreSegment =
-    spaceTokens.length >= 3 && branchSuffixRe.test(trailingShopSegment)
+    spaceTokens.length >= 2 && branchSuffixRe.test(trailingShopSegment)
       ? spaceTokens[spaceTokens.length - 2]
       : trailingShopSegment;
   const extractedShopCore =
     candidateCoreSegment.length >= 2 &&
     !genericTrailingWords.has(candidateCoreSegment) &&
+    !leadingShopPrefixRe.test(candidateCoreSegment) &&
     !branchSuffixRe.test(candidateCoreSegment) &&
     !/^[a-zA-Z0-9.&'-]+$/.test(candidateCoreSegment)
       ? candidateCoreSegment
       : "";
+  const roleShortProperName =
+    (spotBaseName.match(
+      /(?:教師|先生|博士|翁)([ァ-ヶー・]{2,}(?:邸|館|記念館|旧宅))$/
+    ) || [])[1] || "";
   const noMiddleDotCore = extractedShopCore.includes("・")
     ? extractedShopCore.replace(/・/g, "")
     : "";
@@ -1386,8 +1413,10 @@ export function buildSpotSeoMetadata(
         withoutLeadingPrefixCompact !== withoutLeadingPrefix
           ? withoutLeadingPrefixCompact
           : null,
+        prefixWithCompactTail || null,
         extractedShopCore || null,
         noMiddleDotCore || null,
+        roleShortProperName || null,
         noPrefPrefixName || null,
         spotName.includes("&") ? spotName.replace(/&/g, "＆") : null,
         spotName.toLowerCase() === "cafe kotobuki" ? "カフェ コトブキ" : null,
@@ -1406,6 +1435,12 @@ export function buildSpotSeoMetadata(
         extractedShopCore && cityCore ? `${extractedShopCore} ${cityCore}` : null,
         extractedShopCore && effectiveShortArea
           ? `${extractedShopCore} ${effectiveShortArea}`
+          : null,
+        roleShortProperName && cityCore
+          ? `${roleShortProperName} ${cityCore}`
+          : null,
+        roleShortProperName && effectiveShortArea
+          ? `${roleShortProperName} ${effectiveShortArea}`
           : null,
         noMiddleDotCore && cityCore ? `${noMiddleDotCore} ${cityCore}` : null,
         noMiddleDotCore && effectiveShortArea
