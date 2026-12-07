@@ -218,6 +218,7 @@ export function extractAreaFromTitle(
 export function formatShortAreaLabel(areaName?: string | null): string {
   if (!areaName || typeof areaName !== "string") return "";
   let s = areaName.replace(/（[^）]*）/g, "").trim();
+  s = s.replace(/[東西南北]・[東西南北]$/, "").trim();
   if (s.includes("・")) {
     const parts = s
       .split("・")
@@ -998,36 +999,46 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
     return `${label}・アクセス`;
   }
   const isDiningOrFoodShop =
-    /(?:カフェ|喫茶|cafe|restaurant|レストラン|食堂|喰い処|食事処|茶屋|菓舗|菓子|(?<![ァ-ヴー・])パン(?![ァ-ヴー])|パン屋|パン工房|ベーカリー|bakery|ラーメン|そば|蕎麦|うどん|鮨|寿司|酒造|ブルワリー|朝市|市場|洋食|甘味|和菓子|ちくわ|餅|スイーツ|ケーキ|パティスリー|割烹|とんかつ|うなぎ|餃子)/i.test(
+    /(?:カフェ|喫茶|cafe|restaurant|レストラン|食堂|喰い処|食事処|茶屋|茶房|菓舗|菓子|(?<![ァ-ヴー・])パン(?![ァ-ヴー])|パン屋|パン工房|ベーカリー|bakery|ラーメン|そば|蕎麦|うどん|鮨|寿司|酒造|ブルワリー|朝市|市場|直売店|直売所|漁協|洋食|甘味|和菓子|ちくわ|餅|スイーツ|ケーキ|パティスリー|割烹|とんかつ|うなぎ|餃子)/i.test(
       spotName
     ) ||
-    /(?:ランチ|モーニング|名物|名産|味わえる|和洋菓子|洋菓子|和菓子|スイーツ|菓子店|菓子処|喫茶店|食事処|イタリア料理|フランス料理|郷土料理|銘菓|ちくわ|練り物|ロールケーキ|ケーキ|パン屋|ベーカリー|定食|丼もの|お土産|珈琲|手打ちそば|手打ち蕎麦)/.test(
+    /(?:ランチ|モーニング|名物|名産|味わえる|和洋菓子|洋菓子|和菓子|スイーツ|菓子店|菓子処|喫茶店|甘味処|食事処|直売店|直売所|漁協直営|海産物|牡蠣|イタリア料理|フランス料理|郷土料理|銘菓|ちくわ|練り物|ロールケーキ|ケーキ|パン屋|ベーカリー|定食|丼もの|お土産|珈琲|手打ちそば|手打ち蕎麦)/.test(
       actualSpotDesc
     );
   if (isDiningOrFoodShop && !isFacilityOrCraftShop) {
     const spotNameHasCafeWord =
       /(?:カフェ|喫茶|珈琲|コーヒー|cafe|coffee|茶屋)/i.test(spotName);
     let diningFocus = "名物";
-    if (!spotNameHasCafeWord && /(?:喫茶店|純喫茶)/.test(actualSpotDesc)) {
+    if (/直売[店所]/.test(combinedText)) {
+      diningFocus = /直売店/.test(combinedText) ? "直売店" : "直売所";
+    } else if (/甘味処/.test(actualSpotDesc)) {
+      diningFocus = /(?:喫茶店|純喫茶)/.test(actualSpotDesc)
+        ? "甘味処・喫茶"
+        : "甘味処";
+    } else if (!spotNameHasCafeWord && /(?:喫茶店|純喫茶)/.test(actualSpotDesc)) {
       diningFocus = "喫茶";
     } else if (
       !spotNameHasCafeWord &&
       /(?:カフェ|cafe)/i.test(actualSpotDesc) &&
-      !/(?:名物|銘菓)/.test(actualSpotDesc)
+      !/(?:名物|名産|銘菓)/.test(actualSpotDesc)
     ) {
       diningFocus = "カフェ";
     } else if (
-      /直売所/.test(actualSpotDesc) &&
-      !/(?:名物|銘菓)/.test(actualSpotDesc)
-    ) {
-      diningFocus = "直売所";
-    } else if (
       /ランチ/.test(actualSpotDesc) &&
-      !/(?:名物|銘菓)/.test(actualSpotDesc)
+      !/(?:名物|名産|銘菓)/.test(actualSpotDesc)
     ) {
       diningFocus = "ランチ";
     } else if (
-      !/(?:名物|銘菓)/.test(actualSpotDesc) &&
+      !/(?:名物|名産|銘菓)/.test(actualSpotDesc) &&
+      /(?:食堂|喰処|喰い処|食べ処)/.test(combinedText) &&
+      /(?:定食|ラーメン|丼もの|カレー|そば|蕎麦|うどん)/.test(actualSpotDesc)
+    ) {
+      diningFocus =
+        /ラーメン/.test(actualSpotDesc) && /定食/.test(actualSpotDesc)
+          ? "定食・ラーメン"
+          : "定食・メニュー";
+    } else if (
+      !/(?:名物|名産|銘菓)/.test(actualSpotDesc) &&
       /(?:珈琲|コーヒー|紅茶|茶葉|喫茶|カフェ|スイーツ|ケーキ)/.test(
         actualSpotDesc
       )
@@ -1105,6 +1116,7 @@ const SPOT_SEARCH_READING_ALIASES: Record<string, string> = {
   "そば処 上代": "かみだい",
   "cafe & grill ゼロポイント": "カフェアンドグリルゼロポイント",
   "天然酵母パン nichi": "ニチ",
+  "厚岸漁業協同組合直売店 エーウロコ": "エー鱗",
 };
 
 function resolveSpotReadingAlias(spotName: string): string | null {
@@ -1120,6 +1132,7 @@ function resolveMatchingAreaSegment(
   spotAddress?: string | null
 ): string | null {
   if (!areaName || !areaName.includes("・")) return null;
+  if (/[東西南北]・[東西南北]$/.test(areaName)) return null;
   const parts = areaName
     .split("・")
     .map((p) => p.replace(/（[^）]*）/g, "").trim())
@@ -1179,13 +1192,19 @@ export function buildSpotSeoMetadata(
     spot?.address
   );
   const effectiveShortArea = matchedSegment || areaInfo.shortAreaName;
+  const isHistoricOrStopAreaWithoutCity =
+    Boolean(cleanSpotCity && cityCore.length >= 2) &&
+    !effectiveShortArea.includes(cityCore) &&
+    (/(?:公園前|神社前|学校前)$/.test(effectiveShortArea) ||
+      /^(?:東海道|中山道|吉田宿)$/.test(effectiveShortArea));
   const preferCityOverLongArea =
     Boolean(cleanSpotCity) &&
-    effectiveShortArea.length > 7 &&
-    !spotName.includes(effectiveShortArea) &&
-    !/(?:空港|温泉|港|駅|宿|海岸|公園|大社|神社|城下町?)$/.test(
-      effectiveShortArea
-    );
+    (isHistoricOrStopAreaWithoutCity ||
+      (effectiveShortArea.length > 7 &&
+        !spotName.includes(effectiveShortArea) &&
+        !/(?:空港|温泉|港|駅|宿|海岸|公園|大社|神社|城下町?)$/.test(
+          effectiveShortArea
+        )));
   const resolvedSpotArea = preferCityOverLongArea
     ? cleanSpotCity
     : effectiveShortArea;
@@ -1424,6 +1443,15 @@ export function buildSpotSeoMetadata(
         spotName.toLowerCase() === "b-speak" ? "bスピーク" : null,
         spotName.toLowerCase() === "rana cafe" ? "ラナカフェ" : null,
         spotName === "メフィストフェレス" ? "メフィスト 高知" : null,
+        ...(spotName === "厚岸漁業協同組合直売店 エーウロコ"
+          ? ["エー 鱗", "エーウロコ", "厚岸漁協", "厚岸漁協 直売店"]
+          : []),
+        ...(spotName === "冨貴屋"
+          ? ["富貴屋", ...(cityCore ? [`富貴屋 ${cityCore}`, `冨貴屋 ${cityCore}`] : [])]
+          : []),
+        ...(spotName === "ヤマサちくわ 本店"
+          ? ["ヤマサのちくわ 本店", ...(cityCore ? [`ヤマサちくわ ${cityCore}`] : [])]
+          : []),
         ...(spotName === "喰処 つかもと（つかもと食堂）"
           ? ["塚本食堂", "西神楽 塚本食堂", "つかもと食堂 西神楽"]
           : []),
