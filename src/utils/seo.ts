@@ -917,6 +917,9 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
     actualSpotDesc.replace(/不定休/g, "")
   );
   if (/駅(?:[（(][^）)]*[）)])?$/.test(spotName.trim())) {
+    if (/(?:無料.*足湯|足湯.*無料)/.test(actualSpotDesc)) {
+      return "無料足湯・周辺の見どころ・徒歩マップ";
+    }
     if (/足湯/.test(actualSpotDesc)) {
       return "足湯・周辺の見どころ・徒歩マップ";
     }
@@ -1044,7 +1047,11 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
       )
     ) {
       if (/お土産/.test(actualSpotDesc)) {
-        diningFocus = "お土産";
+        diningFocus =
+          spotNameHasCafeWord &&
+          /(?:茶葉|珈琲|コーヒー|紅茶|メニュー|スイーツ)/.test(actualSpotDesc)
+            ? "メニュー・お土産"
+            : "お土産";
       } else if (/スイーツ/.test(actualSpotDesc)) {
         diningFocus = "スイーツ";
       } else if (/(?:喫茶店|純喫茶|洋食)/.test(actualSpotDesc)) {
@@ -1296,13 +1303,14 @@ export function buildSpotSeoMetadata(
     `${areaInfo.fullAreaLabel}の街歩きルート「${rallyTitle}」第${spotOrder}スポット。`;
   const spotAngle = resolveSpotTitleAngle(spotName, actualSpotDesc);
   const spotHasParen = /[（(].*[)）]/.test(spotName);
+  const regionSegments = spotRegionTag.split("・").filter(Boolean);
   const compactRegionForAlias =
     spotReadingAlias &&
-    resolvedSpotArea &&
-    resolvedSpotArea !== areaInfo.prefecture &&
-    resolvedSpotArea !== shortPref &&
-    spotRegionTag.startsWith(`${shortPref}・`)
-      ? resolvedSpotArea
+    regionSegments.length >= 3 &&
+    shortPref &&
+    regionSegments[0] === shortPref &&
+    resolvedSpotArea
+      ? `${shortPref}・${resolvedSpotArea}`
       : spotRegionTag;
   const titleParenContent = [spotReadingAlias, compactRegionForAlias]
     .filter(Boolean)
@@ -1417,6 +1425,16 @@ export function buildSpotSeoMetadata(
     prefPrefixToStrip && spotBaseName.length > prefPrefixToStrip.length + 2
       ? spotBaseName.slice(prefPrefixToStrip.length).trim()
       : "";
+  const cafePrefixMatch = spotBaseName.match(/^caf['’]?[eé]\s+(?![&＆])(.+)$/i);
+  const cafeKatakanaVariant = cafePrefixMatch
+    ? `カフェ ${cafePrefixMatch[1].trim()}`
+    : null;
+  const swapAmpersand = (val: string) =>
+    val.includes("&")
+      ? val.replace(/&/g, "＆")
+      : val.includes("＆")
+        ? val.replace(/＆/g, "&")
+        : null;
   const extraSpotKeywords = Array.from(
     new Set(
       [
@@ -1427,6 +1445,9 @@ export function buildSpotSeoMetadata(
           : null,
         spotBaseName && spotBaseName !== spotName ? spotBaseName : null,
         spotParenInner || null,
+        spotParenInner ? swapAmpersand(spotParenInner) : null,
+        spotBaseName ? swapAmpersand(spotBaseName) : null,
+        cafeKatakanaVariant,
         withoutLeadingPrefix || null,
         withoutLeadingPrefixCompact &&
         withoutLeadingPrefixCompact !== withoutLeadingPrefix
@@ -1437,7 +1458,7 @@ export function buildSpotSeoMetadata(
         noMiddleDotCore || null,
         roleShortProperName || null,
         noPrefPrefixName || null,
-        spotName.includes("&") ? spotName.replace(/&/g, "＆") : null,
+        swapAmpersand(spotName),
         spotName.toLowerCase() === "cafe kotobuki" ? "カフェ コトブキ" : null,
         spotName.toLowerCase() === "cafe du mbf" ? "カフェ ドゥ エムビーエフ" : null,
         spotName.toLowerCase() === "b-speak" ? "bスピーク" : null,
