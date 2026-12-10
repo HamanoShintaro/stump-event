@@ -931,10 +931,19 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
     !/(?:パン|菓子|ケーキ|スイーツ|珈琲|コーヒー|麺|そば|蕎麦|うどん|チーズ|味噌)工房/.test(
       combinedText
     );
+  const isCompositeCafeOrDining =
+    /(?:複合施設・カフェ|和菓子＆カフェ複合施設|複合施設「[^」]+」内にある|複合施設[^。]*1階の(?:カフェ|レストラン|食堂|ベーカリー))/.test(
+      actualSpotDesc
+    ) ||
+    /(?:カフェ|cafe|食堂|レストラン|ベーカリー|パン|パティスリー|菓子)/i.test(
+      spotName
+    );
   const isFacilityOrCraftShop =
-    /(?:複合施設|ファクトリーショップ|美術館|博物館|資料館|ギャラリー|案内所)/.test(
+    /(?:ファクトリーショップ|美術館|博物館|資料館|ギャラリー|案内所)/.test(
       combinedText
-    ) || hasCraftWorkshop;
+    ) ||
+    (/複合施設/.test(combinedText) && !isCompositeCafeOrDining) ||
+    hasCraftWorkshop;
   const isNonBakeryRestaurantOrCafe =
     /(?:カフェ＆|イタリアン|レストラン|喫茶|蕎麦|そば|うどん|ラーメン|食堂|食事処)/i.test(
       combinedText
@@ -1005,7 +1014,7 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
     /(?:カフェ|喫茶|cafe|restaurant|レストラン|食堂|喰い処|食事処|茶屋|茶房|菓舗|菓子|(?<![ァ-ヴー・])パン(?![ァ-ヴー])|パン屋|パン工房|ベーカリー|bakery|ラーメン|そば|蕎麦|うどん|鮨|寿司|酒造|ブルワリー|朝市|市場|直売店|直売所|漁協|洋食|甘味|和菓子|ちくわ|餅|スイーツ|ケーキ|パティスリー|割烹|とんかつ|うなぎ|餃子)/i.test(
       spotName
     ) ||
-    /(?:ランチ|モーニング|名物|名産|味わえる|和洋菓子|洋菓子|和菓子|スイーツ|菓子店|菓子処|喫茶店|甘味処|食事処|直売店|直売所|漁協直営|海産物|牡蠣|イタリア料理|フランス料理|郷土料理|銘菓|ちくわ|練り物|ロールケーキ|ケーキ|パン屋|ベーカリー|定食|丼もの|お土産|珈琲|手打ちそば|手打ち蕎麦)/.test(
+    /(?:ランチ|モーニング|名物|名産|味わえる|和洋菓子|洋菓子|和菓子|焼き菓子|焼菓子|菓子専門店|スイーツ|菓子店|菓子処|喫茶店|甘味処|食事処|直売店|直売所|漁協直営|海産物|牡蠣|イタリア料理|フランス料理|郷土料理|銘菓|ちくわ|練り物|ロールケーキ|ケーキ|パン屋|ベーカリー|定食|丼もの|お土産|珈琲|手打ちそば|手打ち蕎麦)/.test(
       actualSpotDesc
     );
   if (isDiningOrFoodShop && !isFacilityOrCraftShop) {
@@ -1054,6 +1063,8 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
             : "お土産";
       } else if (/スイーツ/.test(actualSpotDesc)) {
         diningFocus = "スイーツ";
+      } else if (/焼き?菓子/.test(actualSpotDesc)) {
+        diningFocus = "焼き菓子";
       } else if (/(?:喫茶店|純喫茶|洋食)/.test(actualSpotDesc)) {
         diningFocus = "喫茶";
       } else {
@@ -1136,6 +1147,7 @@ const SPOT_SEARCH_READING_ALIASES: Record<string, string> = {
   "cafe & grill ゼロポイント": "カフェアンドグリルゼロポイント",
   "天然酵母パン nichi": "ニチ",
   "厚岸漁業協同組合直売店 エーウロコ": "エー鱗",
+  "御菓子司 角屋": "かどや",
 };
 
 function resolveSpotReadingAlias(spotName: string): string | null {
@@ -1382,7 +1394,7 @@ export function buildSpotSeoMetadata(
   const parenTrailingToken = parenTokens.length >= 2 ? parenTokens[parenTokens.length - 1] : "";
   const spaceTokens = spotBaseName.split(/\s+/).filter(Boolean);
   const leadingShopPrefixRe =
-    /^(?:そば処|うどん処|お食事処|食事処|食べ処|喰処|喰い処|御菓子司|御菓子処|菓子司|和菓子司|和菓子処|和菓子店|老舗|手打ちそば|手打ち蕎麦|手打ち蕎麦処|蕎麦|うどん|ラーメン|ベーカリー|パン工房|カフェサロン|カフェ|喫茶|コーヒーショップ|珈琲|レストラン|パティスリー|ひだまり小路)$/;
+    /^(?:そば処|うどん処|手打ちうどん|讃岐うどん|お食事処|食事処|食べ処|喰処|喰い処|御菓子司|御菓子処|菓子司|菓匠苑|菓匠|和菓子司|和菓子処|和菓子店|和菓子|老舗|手打ちそば|手打ち蕎麦|手打ち蕎麦処|蕎麦|うどん|ラーメン|ベーカリー|パン工房|カフェサロン|カフェ|喫茶|コーヒーショップ|珈琲|レストラン|パティスリー|ひだまり小路)$/;
   const branchSuffixRe = /^.+?(?:本店|支店|駅前店|総本店|店)$/;
   const unspacedPrefixMatch =
     spaceTokens.length === 1
@@ -1436,6 +1448,8 @@ export function buildSpotSeoMetadata(
     !genericTrailingWords.has(candidateCoreSegment) &&
     !leadingShopPrefixRe.test(candidateCoreSegment) &&
     !branchSuffixRe.test(candidateCoreSegment) &&
+    candidateCoreSegment !== cityCore &&
+    candidateCoreSegment !== shortPref &&
     !/^[a-zA-Z0-9.&'-]+$/.test(candidateCoreSegment)
       ? candidateCoreSegment
       : "";
@@ -1513,6 +1527,20 @@ export function buildSpotSeoMetadata(
         ...(spotName === "喰処 つかもと（つかもと食堂）"
           ? ["塚本食堂", "西神楽 塚本食堂", "つかもと食堂 西神楽"]
           : []),
+        ...(spotName === "御菓子司 角屋"
+          ? ["御菓子司 かどや", ...(cityCore ? [`かどや ${cityCore}`] : [])]
+          : []),
+        ...(spotName === "菓匠苑 梅ぞの 橿原店"
+          ? ["梅園", ...(cityCore ? [`梅園 ${cityCore}`] : [])]
+          : []),
+        ...(spotName === "虎渓渡辺製菓"
+          ? [
+              "菓匠 虎渓",
+              "陶都菓匠 虎渓",
+              "虎渓",
+              ...(cityCore ? [`菓匠 虎渓 ${cityCore}`] : []),
+            ]
+          : []),
         cityCore ? `${spotName} ${cityCore}` : null,
         cityCore && compactSpotName !== spotName ? `${compactSpotName} ${cityCore}` : null,
         cityCore &&
@@ -1523,20 +1551,39 @@ export function buildSpotSeoMetadata(
           ? `${cityCore}${spotBaseName}`
           : null,
         cleanSpotCity ? `${spotName} ${cleanSpotCity}` : null,
-        withoutLeadingPrefixCompact && cityCore
+        withoutLeadingPrefixCompact &&
+        cityCore &&
+        withoutLeadingPrefixCompact !== cityCore
           ? `${withoutLeadingPrefixCompact} ${cityCore}`
           : null,
-        compactParenInner && compactParenInner !== spotParenInner && cityCore
+        compactParenInner &&
+        compactParenInner !== spotParenInner &&
+        cityCore &&
+        compactParenInner !== cityCore
           ? `${compactParenInner} ${cityCore}`
           : null,
-        parenTrailingCore && cityCore ? `${parenTrailingCore} ${cityCore}` : null,
-        parenTrailingCore && effectiveShortArea
+        parenTrailingCore && cityCore && parenTrailingCore !== cityCore
+          ? `${parenTrailingCore} ${cityCore}`
+          : null,
+        parenTrailingCore &&
+        effectiveShortArea &&
+        parenTrailingCore !== effectiveShortArea
           ? `${parenTrailingCore} ${effectiveShortArea}`
           : null,
-        unspacedCore && cityCore ? `${unspacedCore} ${cityCore}` : null,
-        unspacedCore && effectiveShortArea ? `${unspacedCore} ${effectiveShortArea}` : null,
-        extractedShopCore && cityCore ? `${extractedShopCore} ${cityCore}` : null,
-        extractedShopCore && effectiveShortArea
+        unspacedCore && cityCore && unspacedCore !== cityCore
+          ? `${unspacedCore} ${cityCore}`
+          : null,
+        unspacedCore &&
+        effectiveShortArea &&
+        unspacedCore !== effectiveShortArea
+          ? `${unspacedCore} ${effectiveShortArea}`
+          : null,
+        extractedShopCore && cityCore && extractedShopCore !== cityCore
+          ? `${extractedShopCore} ${cityCore}`
+          : null,
+        extractedShopCore &&
+        effectiveShortArea &&
+        extractedShopCore !== effectiveShortArea
           ? `${extractedShopCore} ${effectiveShortArea}`
           : null,
         roleShortProperName && cityCore

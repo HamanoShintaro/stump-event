@@ -1718,13 +1718,28 @@ async function discoverAreaSearchIntents(routes, gscRows, skipOverwrite = false)
     const queryAreaName = formatShortAreaLabel(areaName) || areaName;
     // 1. Check GSC queries matching this area or routes in this area (excluding tourism/model-course noise)
     const matchingGsc = (gscRows || [])
-      .filter(
-        (row) =>
-          !isExcludedGscQuery(row.query) &&
-          (row.query.includes(areaName) ||
-            row.query.includes(queryAreaName) ||
-            info.routeIds.some((id) => row.page.includes(id)))
-      )
+      .filter((row) => {
+        if (isExcludedGscQuery(row.query)) return false;
+        const page = row.page || "";
+        const routeMatch = page.match(/\/routes\/([0-9a-f-]{36})/i);
+        if (routeMatch) {
+          return info.routeIds.includes(routeMatch[1]);
+        }
+        const areaPageMatch = page.match(/\/areas\/([^/?#]+)/);
+        if (areaPageMatch) {
+          try {
+            if (decodeURIComponent(areaPageMatch[1]) !== info.prefecture) {
+              return false;
+            }
+          } catch {
+            return false;
+          }
+        }
+        return (
+          row.query.includes(areaName) ||
+          row.query.includes(queryAreaName)
+        );
+      })
       .sort((a, b) => b.impressions - a.impressions);
 
     const gscTopQueries = Array.from(
@@ -1825,14 +1840,23 @@ async function discoverAreaSearchIntents(routes, gscRows, skipOverwrite = false)
     const categoryList = Array.from(pInfo.categories);
 
     const matchingPrefGsc = (gscRows || [])
-      .filter(
-        (row) =>
-          !isExcludedGscQuery(row.query) &&
-          (row.query.includes(shortPref) ||
-            row.query.includes(pref) ||
-            row.page.includes(encodeURIComponent(pref)) ||
-            pInfo.routeIds.some((id) => row.page.includes(id)))
-      )
+      .filter((row) => {
+        if (isExcludedGscQuery(row.query)) return false;
+        const page = row.page || "";
+        const routeMatch = page.match(/\/routes\/([0-9a-f-]{36})/i);
+        if (routeMatch) {
+          return pInfo.routeIds.includes(routeMatch[1]);
+        }
+        const areaPageMatch = page.match(/\/areas\/([^/?#]+)/);
+        if (areaPageMatch) {
+          try {
+            return decodeURIComponent(areaPageMatch[1]) === pref;
+          } catch {
+            return false;
+          }
+        }
+        return row.query.includes(shortPref) || row.query.includes(pref);
+      })
       .sort((a, b) => b.impressions - a.impressions);
 
     const gscTopQueries = Array.from(
