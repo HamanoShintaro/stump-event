@@ -231,6 +231,7 @@ export function formatShortAreaLabel(areaName?: string | null): string {
     }
   }
   s = s.replace(/空港ターミナル$/, "空港").trim();
+  s = s.replace(/^(.{2,})(?:中心部|中心街)$/, "$1").trim();
   s = s.replace(/^(.{2,})(?<!道の)駅$/, "$1").trim();
   return s || areaName.trim();
 }
@@ -1072,10 +1073,30 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
       diningFocus = /手打ち/.test(combinedText) ? "手打ちそば" : "そば・メニュー";
     } else if (
       !/(?:名物|名産|銘菓)/.test(actualSpotDesc) &&
+      /(?:ラーメン|中華そば)/.test(combinedText) &&
+      !/定食/.test(actualSpotDesc)
+    ) {
+      diningFocus = /食べ比べ/.test(actualSpotDesc)
+        ? "ラーメン食べ比べ"
+        : "ラーメン・メニュー";
+    } else if (
+      !/(?:名物|名産|銘菓)/.test(actualSpotDesc) &&
       /(?:珈琲|コーヒー|紅茶|茶葉|喫茶|カフェ|スイーツ|ケーキ)/.test(
         actualSpotDesc
       )
     ) {
+      const hasConcreteMenuOrDrink =
+        /(?:珈琲|コーヒー|紅茶|茶葉|メニュー|スイーツ|ケーキ|パフェ|パンケーキ|パスタ|ピザ|カレー|ランチ|モーニング|焼き?菓子|タルト|ジェラート|アイス|ハンバーガー|サンド|料理|グルメ|味わえる)/.test(
+          actualSpotDesc
+        );
+      if (
+        !hasConcreteMenuOrDrink &&
+        /土日(?:中心|限定)?に?営業/.test(actualSpotDesc)
+      ) {
+        return /隠れ家カフェ/.test(actualSpotDesc)
+          ? "土日営業・隠れ家カフェ・アクセス"
+          : "土日営業・営業時間・アクセス";
+      }
       if (/お土産/.test(actualSpotDesc)) {
         diningFocus =
           spotNameHasCafeWord &&
@@ -1091,6 +1112,8 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
             : "焼き菓子";
       } else if (/(?:喫茶店|純喫茶|洋食)/.test(actualSpotDesc)) {
         diningFocus = "喫茶";
+      } else if (!hasConcreteMenuOrDrink) {
+        diningFocus = spotNameHasCafeWord ? "見どころ" : "カフェ・見どころ";
       } else {
         diningFocus = "メニュー";
       }
@@ -1663,7 +1686,11 @@ export function buildSpotSeoMetadata(
         spotBaseName && spotBaseName !== spotName && cityCore
           ? `${spotBaseName} ${cityCore}`
           : null,
-        spotBaseName && spotBaseName !== spotName && effectiveShortArea
+        spotBaseName &&
+        effectiveShortArea &&
+        effectiveShortArea !== cityCore &&
+        effectiveShortArea !== shortPref &&
+        !spotBaseName.includes(effectiveShortArea)
           ? `${spotBaseName} ${effectiveShortArea}`
           : null,
         spotParenInner && cityCore ? `${spotParenInner} ${cityCore}` : null,

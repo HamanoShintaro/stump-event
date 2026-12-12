@@ -1399,6 +1399,7 @@ function formatShortAreaLabel(areaName) {
     }
   }
   s = s.replace(/空港ターミナル$/, "空港").trim();
+  s = s.replace(/^(.{2,})(?:中心部|中心街)$/, "$1").trim();
   s = s.replace(/^(.{2,})(?<!道の)駅$/, "$1").trim();
   return s || areaName.trim();
 }
