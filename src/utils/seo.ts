@@ -1206,6 +1206,8 @@ const SPOT_SEARCH_READING_ALIASES: Record<string, string> = {
   "天然酵母パン nichi": "ニチ",
   "厚岸漁業協同組合直売店 エーウロコ": "エー鱗",
   "御菓子司 角屋": "かどや",
+  "かすみ朝市センター": "香住朝市センター",
+  "御菓子処 嶋屋 本店": "しまや",
 };
 
 function resolveSpotReadingAlias(spotName: string): string | null {
@@ -1625,10 +1627,33 @@ export function buildSpotSeoMetadata(
           ? `${cityCore}${spotBaseName}`
           : null,
         cleanSpotCity ? `${spotName} ${cleanSpotCity}` : null,
+        spotReadingAlias && cityCore && spotReadingAlias !== cityCore
+          ? `${spotReadingAlias} ${cityCore}`
+          : null,
+        spotReadingAlias &&
+        effectiveShortArea &&
+        effectiveShortArea !== cityCore &&
+        effectiveShortArea !== shortPref &&
+        !spotReadingAlias.includes(effectiveShortArea)
+          ? `${spotReadingAlias} ${effectiveShortArea}`
+          : null,
         withoutLeadingPrefixCompact &&
         cityCore &&
         withoutLeadingPrefixCompact !== cityCore
           ? `${withoutLeadingPrefixCompact} ${cityCore}`
+          : null,
+        withoutLeadingPrefixCompact &&
+        effectiveShortArea &&
+        effectiveShortArea !== cityCore &&
+        effectiveShortArea !== shortPref &&
+        withoutLeadingPrefixCompact !== effectiveShortArea
+          ? `${withoutLeadingPrefixCompact} ${effectiveShortArea}`
+          : null,
+        extractedShopCore &&
+        effectiveShortArea &&
+        extractedShopCore !== effectiveShortArea &&
+        !extractedShopCore.includes(effectiveShortArea)
+          ? `${effectiveShortArea}${extractedShopCore}`
           : null,
         compactParenInner &&
         compactParenInner !== spotParenInner &&
