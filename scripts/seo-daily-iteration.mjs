@@ -1284,8 +1284,8 @@ const NOISE_PATTERNS = [
   /スーパー/,
   /ドラッグストア/,
   /薬局/,
-  /犬\s*散歩/,
-  /ペット\s*散歩/,
+  /犬(?:の|\s)*散歩/,
+  /ペット(?:の|\s)*散歩/,
   /じゅん\s*散歩/,
   /散歩\s*番組/,
   /芸能人/,
@@ -1297,6 +1297,8 @@ const NOISE_PATTERNS = [
   /街コン/,
   /婚\s*活/,
   /遊び場\s*大人/,
+  /マラソン/,
+  /ボランティア/,
 ];
 
 const NON_TARGET_GSC_PATTERNS = [
@@ -1321,6 +1323,9 @@ const NON_TARGET_GSC_PATTERNS = [
   /街コン/,
   /婚\s*活/,
   /遊び場\s*大人/,
+  /マラソン/,
+  /ボランティア/,
+  /犬(?:の|\s)*散歩/,
 ];
 
 function isExcludedGscQuery(q) {
@@ -1441,6 +1446,8 @@ function buildSmartHookFromSuggestions(
     } else {
       mainPhrase = "街歩き・散歩散策コース";
     }
+  } else if (hasWalkCourse && hasFoodWalk) {
+    mainPhrase = "食べ歩き・街歩き散歩コース";
   } else if (hasWalkCourse && hasLunchCafe) {
     mainPhrase = "散歩・カフェ散策コース";
   } else if (hasWalkCourse) {
@@ -1469,12 +1476,9 @@ function buildSmartHookFromSuggestions(
   if (hasCarFree && !mainPhrase.includes("車なし")) {
     subHooks.push("車なし・徒歩");
   }
-  if (!isPrefecture && (hasHoliday || hasDate) && !mainPhrase.includes("お出かけ")) {
-    subHooks.push("ひとり散歩・休日のお出かけ");
-  } else if (!isPrefecture && hasWalkCourse && !mainPhrase.includes("散歩") && !mainPhrase.includes("散策")) {
-    subHooks.push("散歩・散策");
-  }
   if (hasFoodWalk && !mainPhrase.includes("食べ歩き")) subHooks.push("食べ歩き");
+  if (hasMap) subHooks.push("徒歩マップ");
+  if (hasDuration) subHooks.push("所要時間");
   if (
     hasLunchCafe &&
     !mainPhrase.includes("グルメ") &&
@@ -1483,8 +1487,11 @@ function buildSmartHookFromSuggestions(
   ) {
     subHooks.push("グルメ・カフェ");
   }
-  if (hasMap) subHooks.push("徒歩マップ");
-  if (hasDuration) subHooks.push("所要時間");
+  if (!isPrefecture && (hasHoliday || hasDate) && !mainPhrase.includes("お出かけ")) {
+    subHooks.push("ひとり散歩・休日");
+  } else if (!isPrefecture && hasWalkCourse && !mainPhrase.includes("散歩") && !mainPhrase.includes("散策")) {
+    subHooks.push("散歩・散策");
+  }
   if (subHooks.length === 0) subHooks.push("徒歩マップ・所要時間");
 
   return {

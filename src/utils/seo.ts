@@ -956,13 +956,16 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
       combinedText
     );
   if (isBakeryShop) {
+    const isBakeryAndSweets =
+      /(?:パン・洋菓子|パンと洋菓子|シュークリーム)/.test(actualSpotDesc);
+    const bakeryLabel = isBakeryAndSweets ? "パン・洋菓子" : "焼きたてパン";
     if (/(?:\d{1,2}:\d{2}|営業)/.test(actualSpotDesc)) {
-      return "営業時間・焼きたてパン・アクセス";
+      return `営業時間・${bakeryLabel}・アクセス`;
     }
     if (hasFixedHoliday) {
-      return "定休日・焼きたてパン・アクセス";
+      return `定休日・${bakeryLabel}・アクセス`;
     }
-    return "焼きたてパン・アクセス";
+    return `${bakeryLabel}・アクセス`;
   }
   const spotHasWagashiName = /(?:御菓子司|御菓子処|菓子司|和菓子司|和菓子処|和菓子店|和菓子|菓舗|(?:だんご|団子|まんじゅう|饅頭|大福|煎餅)(?:店|本舗|屋)?)/.test(
     spotName
@@ -1061,7 +1064,6 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
           ? "定食・ラーメン"
           : "定食・メニュー";
     } else if (
-      !/(?:名物|名産|銘菓)/.test(actualSpotDesc) &&
       (/(?:そば|蕎麦)/.test(spotName) ||
         /(?:手打ちそば|手打ち蕎麦|十割そば|二八そば|ざるそば|もりそば|かけそば|おろしそば|出雲そば|割子そば|板そば|田舎そば|蕎麦[処屋店])/.test(
           actualSpotDesc
@@ -1070,7 +1072,11 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
         spotName
       )
     ) {
-      diningFocus = /手打ち/.test(combinedText) ? "手打ちそば" : "そば・メニュー";
+      if (/(?:名物|名産)/.test(actualSpotDesc)) {
+        diningFocus = /手打ち/.test(combinedText) ? "手打ちそば・名物" : "そば・名物";
+      } else {
+        diningFocus = /手打ち/.test(combinedText) ? "手打ちそば" : "そば・メニュー";
+      }
     } else if (
       !/(?:名物|名産|銘菓)/.test(actualSpotDesc) &&
       /(?:ラーメン|中華そば)/.test(combinedText) &&
@@ -1180,6 +1186,9 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
     return `${heritageMatch[1]}・見どころ・アクセス`;
   }
   if (/(?:\d{1,2}:\d{2}|営業|開館時間)/.test(actualSpotDesc)) {
+    if (/(?:休憩|コミュニティスペース|交流拠点)/.test(actualSpotDesc)) {
+      return `${facilityHoursLabel}・休憩・交流スペース・アクセス`;
+    }
     return `${facilityHoursLabel}・見どころ・アクセス`;
   }
   if (hasFixedHoliday) {
@@ -1419,7 +1428,11 @@ export function buildSpotSeoMetadata(
     ? cleanSpotCity && !spotContainsCity
       ? cleanSpotCity
       : ""
-    : resolvedSpotArea;
+    : resolvedSpotArea === shortPref || resolvedSpotArea === areaInfo.prefecture
+      ? cleanSpotCity && !spotContainsCity
+        ? cleanSpotCity
+        : ""
+      : resolvedSpotArea;
   if (
     locSecondary &&
     locSecondary !== areaInfo.prefecture &&
@@ -1520,6 +1533,14 @@ export function buildSpotSeoMetadata(
   const noMiddleDotCore = extractedShopCore.includes("・")
     ? extractedShopCore.replace(/・/g, "")
     : "";
+  const noMiddleDotBase =
+    spotBaseName && spotBaseName.includes("・")
+      ? spotBaseName.replace(/・/g, "")
+      : "";
+  const cjkAsciiSpaced = spotBaseName
+    .replace(/([\u3040-\u30ff\u4e00-\u9faf])([A-Za-z0-9])/g, "$1 $2")
+    .replace(/([A-Za-z0-9])([\u3040-\u30ff\u4e00-\u9faf])/g, "$1 $2")
+    .trim();
   const prefPrefixToStrip =
     areaInfo.prefecture && spotBaseName.startsWith(areaInfo.prefecture)
       ? areaInfo.prefecture
@@ -1583,6 +1604,8 @@ export function buildSpotSeoMetadata(
         prefixWithCompactTail || null,
         extractedShopCore || null,
         noMiddleDotCore || null,
+        noMiddleDotBase && noMiddleDotBase !== spotBaseName ? noMiddleDotBase : null,
+        cjkAsciiSpaced && cjkAsciiSpaced !== spotBaseName ? cjkAsciiSpaced : null,
         roleShortProperName || null,
         noPrefPrefixName || null,
         swapAmpersand(spotName),
