@@ -1118,6 +1118,11 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
             : "焼き菓子";
       } else if (/(?:喫茶店|純喫茶|洋食)/.test(actualSpotDesc)) {
         diningFocus = "喫茶";
+      } else if (
+        /(?:珈琲|コーヒー)/.test(actualSpotDesc) &&
+        /軽食/.test(actualSpotDesc)
+      ) {
+        diningFocus = "珈琲・軽食";
       } else if (!hasConcreteMenuOrDrink) {
         diningFocus = spotNameHasCafeWord ? "見どころ" : "カフェ・見どころ";
       } else {
@@ -1128,6 +1133,17 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
       /(?:ハンバーガー|パスタ|ピザ|ピッツァ|定食|プレート|カレー)/.test(
         actualSpotDesc
       )
+    ) {
+      diningFocus = "メニュー";
+    } else if (
+      !/(?:名物|名産|銘菓)/.test(actualSpotDesc) &&
+      /焼き?菓子専門店/.test(actualSpotDesc)
+    ) {
+      diningFocus = "焼き菓子";
+    } else if (
+      !/(?:名物|名産|銘菓)/.test(actualSpotDesc) &&
+      /メニュー/.test(actualSpotDesc) &&
+      /(?:味わえる|楽しめる|提供)/.test(actualSpotDesc)
     ) {
       diningFocus = "メニュー";
     }
@@ -1153,22 +1169,36 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
   }
   const isParkOrGarden =
     /(?:公園|緑地|植物園|庭園)/.test(spotName) &&
-    /(?:入園自由|芝生広場|桜|イチョウ|銀杏|紅葉|噴水)/.test(actualSpotDesc);
+    /(?:入園自由|終日散策自由|散策自由|芝生広場|桜|イチョウ|銀杏|紅葉|噴水)/.test(
+      actualSpotDesc
+    );
   if (isParkOrGarden) {
-    if (/入園自由/.test(actualSpotDesc)) {
-      return "入園自由・見どころ・アクセス";
+    const parkFreeMatch = actualSpotDesc.match(
+      /(終日散策自由|散策自由|入園自由|入園無料)/
+    );
+    if (parkFreeMatch) {
+      return `${parkFreeMatch[1]}・見どころ・アクセス`;
     }
     return "見どころ・徒歩アクセス";
   }
+  const isShrineOrTemple =
+    /(?:神社|大社|神宮|八幡宮|稲荷|寺|観音|不動|大師)/.test(spotName);
   const facilityHoursLabel =
     /開館/.test(actualSpotDesc) && !/営業/.test(actualSpotDesc)
       ? "開館時間"
-      : "営業時間";
+      : isShrineOrTemple &&
+          /(?:社務所|授与所)/.test(actualSpotDesc) &&
+          !/営業/.test(actualSpotDesc)
+        ? "社務所受付"
+        : "営業時間";
   const freeEntryMatch = actualSpotDesc.match(
-    /(入場無料|入館無料|入園無料|拝観無料|参拝自由|終日参拝可|参拝無料)/
+    /(入場無料|入館無料|入園無料|拝観無料|参拝自由|終日参拝可|参拝無料|終日散策自由|散策自由)/
   );
   if (freeEntryMatch) {
     if (/(?:\d{1,2}:\d{2}|営業|開館時間)/.test(actualSpotDesc)) {
+      if (facilityHoursLabel === "社務所受付") {
+        return `${freeEntryMatch[1]}・${facilityHoursLabel}・アクセス`;
+      }
       return `${facilityHoursLabel}・${freeEntryMatch[1]}・アクセス`;
     }
     return `${freeEntryMatch[1]}・見どころ・アクセス`;
@@ -1537,6 +1567,16 @@ export function buildSpotSeoMetadata(
     spotBaseName && spotBaseName.includes("・")
       ? spotBaseName.replace(/・/g, "")
       : "";
+  const middleDotSpacedBase =
+    spotBaseName && spotBaseName.includes("・")
+      ? spotBaseName.replace(/・/g, " ")
+      : "";
+  const middleDotBranchMatch = spotBaseName.match(
+    /^(.{3,})・(?:蔵|本店|支店|駅前店|総本店|別館|離れ)$/
+  );
+  const middleDotShopStem = middleDotBranchMatch
+    ? middleDotBranchMatch[1].trim()
+    : "";
   const cjkAsciiSpaced = spotBaseName
     .replace(/([\u3040-\u30ff\u4e00-\u9faf])([A-Za-z0-9])/g, "$1 $2")
     .replace(/([A-Za-z0-9])([\u3040-\u30ff\u4e00-\u9faf])/g, "$1 $2")
@@ -1605,6 +1645,10 @@ export function buildSpotSeoMetadata(
         extractedShopCore || null,
         noMiddleDotCore || null,
         noMiddleDotBase && noMiddleDotBase !== spotBaseName ? noMiddleDotBase : null,
+        middleDotSpacedBase && middleDotSpacedBase !== spotBaseName
+          ? middleDotSpacedBase
+          : null,
+        middleDotShopStem || null,
         cjkAsciiSpaced && cjkAsciiSpaced !== spotBaseName ? cjkAsciiSpaced : null,
         roleShortProperName || null,
         noPrefPrefixName || null,
@@ -1727,6 +1771,14 @@ export function buildSpotSeoMetadata(
         noMiddleDotCore && cityCore ? `${noMiddleDotCore} ${cityCore}` : null,
         noMiddleDotCore && effectiveShortArea
           ? `${noMiddleDotCore} ${effectiveShortArea}`
+          : null,
+        middleDotShopStem && cityCore && middleDotShopStem !== cityCore
+          ? `${middleDotShopStem} ${cityCore}`
+          : null,
+        middleDotShopStem &&
+        effectiveShortArea &&
+        middleDotShopStem !== effectiveShortArea
+          ? `${middleDotShopStem} ${effectiveShortArea}`
           : null,
         noPrefPrefixName && effectiveShortArea
           ? `${noPrefPrefixName} ${effectiveShortArea}`
