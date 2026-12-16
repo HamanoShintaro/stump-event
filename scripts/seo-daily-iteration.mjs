@@ -1299,6 +1299,7 @@ const NOISE_PATTERNS = [
   /遊び場\s*大人/,
   /マラソン/,
   /ボランティア/,
+  /黒岩正和/,
 ];
 
 const NON_TARGET_GSC_PATTERNS = [
@@ -1326,6 +1327,7 @@ const NON_TARGET_GSC_PATTERNS = [
   /マラソン/,
   /ボランティア/,
   /犬(?:の|\s)*散歩/,
+  /黒岩正和/,
 ];
 
 function isExcludedGscQuery(q) {

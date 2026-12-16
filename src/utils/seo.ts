@@ -401,7 +401,13 @@ export function buildRouteSeoMetadata(
   const routeHeadline = regionHint
     ? `${compactTitleHook}（${regionHint}）`
     : compactTitleHook;
-  const seoTitle = `${routeHeadline}｜${rally.title}（徒歩約${mins}分・${info.subHook}）`;
+  const compactSubHook = info.subHook
+    .replace(/(?:・|^)徒歩(?=・|$)/g, (m) =>
+      info.subHook.includes("徒歩マップ") ? "" : m
+    )
+    .replace(/^・+|・+$/g, "")
+    .replace(/・{2,}/g, "・");
+  const seoTitle = `${routeHeadline}｜${rally.title}（徒歩約${mins}分・${compactSubHook || info.subHook}）`;
 
   const spotsPreview =
     info.spotNames.length > 0
@@ -1030,7 +1036,11 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
       /(?:カフェ|喫茶|珈琲|コーヒー|cafe|coffee|茶屋)/i.test(spotName);
     let diningFocus = "名物";
     if (/直売[店所]/.test(combinedText)) {
-      diningFocus = /直売店/.test(combinedText) ? "直売店" : "直売所";
+      if (/直売店/.test(combinedText)) {
+        diningFocus = /牡蠣/.test(actualSpotDesc) ? "牡蠣直売店" : "直売店";
+      } else {
+        diningFocus = "直売所";
+      }
     } else if (/甘味処/.test(actualSpotDesc)) {
       diningFocus = /(?:喫茶店|純喫茶)/.test(actualSpotDesc)
         ? "甘味処・喫茶"
@@ -1134,7 +1144,10 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
         actualSpotDesc
       )
     ) {
-      diningFocus = "メニュー";
+      diningFocus =
+        /ハンバーガー/.test(actualSpotDesc) && /パスタ/.test(actualSpotDesc)
+          ? "ハンバーガー・パスタ"
+          : "メニュー";
     } else if (
       !/(?:名物|名産|銘菓)/.test(actualSpotDesc) &&
       /焼き?菓子専門店/.test(actualSpotDesc)
@@ -1169,12 +1182,12 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
   }
   const isParkOrGarden =
     /(?:公園|緑地|植物園|庭園)/.test(spotName) &&
-    /(?:入園自由|終日散策自由|散策自由|芝生広場|桜|イチョウ|銀杏|紅葉|噴水)/.test(
+    /(?:入園自由|終日散策自由|散策自由|終日開放|無料開放|芝生広場|広い芝生|芝生|桜|イチョウ|銀杏|紅葉|噴水)/.test(
       actualSpotDesc
     );
   if (isParkOrGarden) {
     const parkFreeMatch = actualSpotDesc.match(
-      /(終日散策自由|散策自由|入園自由|入園無料)/
+      /(終日散策自由|散策自由|終日開放|無料開放|入園自由|入園無料)/
     );
     if (parkFreeMatch) {
       return `${parkFreeMatch[1]}・見どころ・アクセス`;
@@ -1192,7 +1205,7 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
         ? "社務所受付"
         : "営業時間";
   const freeEntryMatch = actualSpotDesc.match(
-    /(入場無料|入館無料|入園無料|拝観無料|参拝自由|終日参拝可|参拝無料|終日散策自由|散策自由)/
+    /(入場無料|入館無料|入園無料|拝観無料|参拝自由|終日参拝可|参拝無料|終日散策自由|散策自由|終日開放|無料開放)/
   );
   if (freeEntryMatch) {
     if (/(?:\d{1,2}:\d{2}|営業|開館時間)/.test(actualSpotDesc)) {
@@ -1200,6 +1213,9 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
         return `${freeEntryMatch[1]}・${facilityHoursLabel}・アクセス`;
       }
       return `${facilityHoursLabel}・${freeEntryMatch[1]}・アクセス`;
+    }
+    if (isShrineOrTemple && /参拝時間/.test(actualSpotDesc)) {
+      return `${freeEntryMatch[1]}・参拝時間・アクセス`;
     }
     return `${freeEntryMatch[1]}・見どころ・アクセス`;
   }
@@ -1220,6 +1236,9 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
       return `${facilityHoursLabel}・休憩・交流スペース・アクセス`;
     }
     return `${facilityHoursLabel}・見どころ・アクセス`;
+  }
+  if (isShrineOrTemple && /参拝時間/.test(actualSpotDesc)) {
+    return "参拝時間・見どころ・アクセス";
   }
   if (hasFixedHoliday) {
     return "定休日・見どころ・アクセス";
@@ -1606,6 +1625,10 @@ export function buildSpotSeoMetadata(
     (actualSpotDesc.match(
       /「([^」]{2,12}(?:神社|寺|大社|宮|城|橋|坂|駅|カフェ|市場|堂))」(?:として|の愛称|と呼ばれ)/
     ) || [])[1] || "";
+  const spotFeaturedSymbol =
+    (actualSpotDesc.match(
+      /「([^」]{2,14}(?:地蔵|観音|不動|仏|像|塔|碑))」(?:を祀る|で知られ|と親しまれ|として)/
+    ) || [])[1] || "";
   const cafePrefixMatch = spotBaseName.match(/^caf['’]?[eé]\s+(?![&＆])(.+)$/i);
   const cafeKatakanaVariant = cafePrefixMatch
     ? `カフェ ${cafePrefixMatch[1].trim()}`
@@ -1629,6 +1652,7 @@ export function buildSpotSeoMetadata(
         compactParenInner && compactParenInner !== spotParenInner ? compactParenInner : null,
         parenTrailingCore || null,
         spotParenInner ? swapAmpersand(spotParenInner) : null,
+        compactParenInner ? swapAmpersand(compactParenInner) : null,
         spotBaseName ? swapAmpersand(spotBaseName) : null,
         cafeKatakanaVariant,
         unspacedPrefixSpaced || null,
@@ -1636,6 +1660,7 @@ export function buildSpotSeoMetadata(
         unspacedShopStem || null,
         fuKanjiVariant || null,
         spotNickname || null,
+        spotFeaturedSymbol || null,
         withoutLeadingPrefix || null,
         withoutLeadingPrefixCompact &&
         withoutLeadingPrefixCompact !== withoutLeadingPrefix
@@ -1659,7 +1684,17 @@ export function buildSpotSeoMetadata(
         spotName.toLowerCase() === "rana cafe" ? "ラナカフェ" : null,
         spotName === "メフィストフェレス" ? "メフィスト 高知" : null,
         ...(spotName === "厚岸漁業協同組合直売店 エーウロコ"
-          ? ["エー 鱗", "エーウロコ", "厚岸漁協", "厚岸漁協 直売店"]
+          ? [
+              "エー 鱗",
+              "エーウロコ",
+              "厚岸漁協",
+              "厚岸漁協 直売店",
+              "厚岸市場",
+              "厚岸 市場",
+              "厚岸漁協 直売所 エーウロコ",
+              "厚岸 牡蠣 直売",
+              "エーウロコ 厚岸",
+            ]
           : []),
         ...(spotName === "冨貴屋"
           ? ["富貴屋", ...(cityCore ? [`富貴屋 ${cityCore}`, `冨貴屋 ${cityCore}`] : [])]
@@ -1754,6 +1789,19 @@ export function buildSpotSeoMetadata(
           : null,
         fuKanjiVariant && cityCore ? `${fuKanjiVariant} ${cityCore}` : null,
         spotNickname && cityCore ? `${spotNickname} ${cityCore}` : null,
+        spotNickname &&
+        effectiveShortArea &&
+        effectiveShortArea !== cityCore &&
+        effectiveShortArea !== shortPref
+          ? `${spotNickname} ${effectiveShortArea}`
+          : null,
+        spotFeaturedSymbol && cityCore ? `${spotFeaturedSymbol} ${cityCore}` : null,
+        spotFeaturedSymbol &&
+        effectiveShortArea &&
+        effectiveShortArea !== cityCore &&
+        effectiveShortArea !== shortPref
+          ? `${spotFeaturedSymbol} ${effectiveShortArea}`
+          : null,
         extractedShopCore && cityCore && extractedShopCore !== cityCore
           ? `${extractedShopCore} ${cityCore}`
           : null,
