@@ -1419,10 +1419,14 @@ function buildSmartHookFromSuggestions(
   isPrefecture = false
 ) {
   const joined = [...gscQueries, ...realSuggestions].join(" ");
+  const gscJoined = gscQueries.join(" ");
 
   const hasCarFree = /車\s*なし|徒歩/.test(joined);
   const hasHalfDay = /半日/.test(joined);
   const hasFoodWalk = /食べ歩き/.test(joined);
+  const hasGscGourmet = /グルメ/.test(gscJoined);
+  const hasGscArcade = /アーケード/.test(gscJoined);
+  const hasCafeOnly = /カフェ/.test(joined);
   const hasLunchCafe = /ランチ|カフェ|グルメ/.test(joined);
   const hasMap = /マップ/.test(joined);
   const hasDuration = /所要時間/.test(joined);
@@ -1450,6 +1454,10 @@ function buildSmartHookFromSuggestions(
     }
   } else if (hasWalkCourse && hasFoodWalk) {
     mainPhrase = "食べ歩き・街歩き散歩コース";
+  } else if (hasWalkCourse && hasGscGourmet) {
+    mainPhrase = hasCafeOnly
+      ? "グルメ・カフェ街歩き散歩コース"
+      : "グルメ・街歩き散歩コース";
   } else if (hasWalkCourse && hasLunchCafe) {
     mainPhrase = "散歩・カフェ散策コース";
   } else if (hasWalkCourse) {
@@ -1479,6 +1487,7 @@ function buildSmartHookFromSuggestions(
     subHooks.push("車なし・徒歩");
   }
   if (hasFoodWalk && !mainPhrase.includes("食べ歩き")) subHooks.push("食べ歩き");
+  if (!isPrefecture && hasGscArcade) subHooks.push("アーケード");
   if (hasMap) subHooks.push("徒歩マップ");
   if (hasDuration) subHooks.push("所要時間");
   if (

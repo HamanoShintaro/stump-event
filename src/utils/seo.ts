@@ -1052,7 +1052,17 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
       /(?:カフェ|cafe)/i.test(actualSpotDesc) &&
       !/(?:名物|名産|銘菓)/.test(actualSpotDesc)
     ) {
-      diningFocus = "カフェ";
+      if (
+        /(?:和カフェ|和スイーツ|抹茶|団子|だんご)/.test(actualSpotDesc) &&
+        /(?:甘味|茶房|和カフェ)/.test(`${spotName} ${actualSpotDesc}`)
+      ) {
+        diningFocus =
+          /抹茶/.test(actualSpotDesc) && /和スイーツ/.test(actualSpotDesc)
+            ? "和カフェ・抹茶スイーツ"
+            : "和カフェ・スイーツ";
+      } else {
+        diningFocus = "カフェ";
+      }
     } else if (
       /ランチ/.test(actualSpotDesc) &&
       !/(?:名物|名産|銘菓)/.test(actualSpotDesc)
@@ -1119,8 +1129,19 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
           /(?:茶葉|珈琲|コーヒー|紅茶|メニュー|スイーツ)/.test(actualSpotDesc)
             ? "メニュー・お土産"
             : "お土産";
+      } else if (
+        /(?:コーヒー|珈琲)/.test(actualSpotDesc) &&
+        /ドーナツ/.test(actualSpotDesc)
+      ) {
+        diningFocus = /(?:マフィン|スコーン|焼き?菓子)/.test(actualSpotDesc)
+          ? "珈琲・ドーナツ・焼き菓子"
+          : "珈琲・ドーナツ";
       } else if (/スイーツ/.test(actualSpotDesc)) {
-        diningFocus = "スイーツ";
+        diningFocus = /(?:自家焙煎|スペシャルティコーヒー|ハンドドリップ|ロースタリー|roastery)/i.test(
+          combinedText
+        )
+          ? "珈琲・スイーツ"
+          : "スイーツ";
       } else if (/焼き?菓子/.test(actualSpotDesc)) {
         diningFocus =
           spotNameHasCafeWord && /(?:自家焙煎|珈琲|コーヒー)/.test(actualSpotDesc)
@@ -1205,7 +1226,7 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
         ? "社務所受付"
         : "営業時間";
   const freeEntryMatch = actualSpotDesc.match(
-    /(入場無料|入館無料|入園無料|拝観無料|参拝自由|終日参拝可|参拝無料|終日散策自由|散策自由|終日開放|無料開放)/
+    /(入場無料|入館無料|入園無料|拝観無料|参拝自由|終日参拝可|参拝無料|見学自由|終日散策自由|散策自由|終日開放|無料開放)/
   );
   if (freeEntryMatch) {
     if (/(?:\d{1,2}:\d{2}|営業|開館時間)/.test(actualSpotDesc)) {
@@ -1234,6 +1255,9 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
   if (/(?:\d{1,2}:\d{2}|営業|開館時間)/.test(actualSpotDesc)) {
     if (/(?:休憩|コミュニティスペース|交流拠点)/.test(actualSpotDesc)) {
       return `${facilityHoursLabel}・休憩・交流スペース・アクセス`;
+    }
+    if (/フードホール/.test(actualSpotDesc)) {
+      return `${facilityHoursLabel}・フードホール・見どころ・アクセス`;
     }
     return `${facilityHoursLabel}・見どころ・アクセス`;
   }
@@ -1266,6 +1290,9 @@ const SPOT_SEARCH_READING_ALIASES: Record<string, string> = {
   "御菓子司 角屋": "かどや",
   "かすみ朝市センター": "香住朝市センター",
   "御菓子処 嶋屋 本店": "しまや",
+  "coffee&treat belong": "ビロング",
+  "blue beans roastery": "ブルービーンズロースタリー",
+  "葛の花酵母が香る街角パン工房（nora bakery）": "ノラベーカリー",
 };
 
 function resolveSpotReadingAlias(spotName: string): string | null {
@@ -1423,6 +1450,13 @@ export function buildSpotSeoMetadata(
       resolvedSpotArea &&
       !actualSpotDesc.includes(resolvedSpotArea)
   );
+  const descHasExactWardCity = Boolean(
+    /市[^\d\s]+?区$/.test(cleanSpotCity) &&
+      actualSpotDesc.includes(cleanSpotCity) &&
+      resolvedSpotArea &&
+      !actualSpotDesc.includes(resolvedSpotArea) &&
+      !rallyTitle.includes(cleanSpotCity)
+  );
   if (
     cleanSpotCity &&
     cityCore.length >= 2 &&
@@ -1430,7 +1464,7 @@ export function buildSpotSeoMetadata(
     resolvedSpotArea &&
     !resolvedSpotArea.includes(cityCore) &&
     !spotName.includes(cityCore) &&
-    !rallyTitle.includes(cityCore) &&
+    (!rallyTitle.includes(cityCore) || descHasExactWardCity) &&
     !/(?:空港|温泉|港|海岸|公園|大社|神社|城下町?)$/.test(resolvedSpotArea) &&
     (gscHasCityForSpot || descCityOnly)
   ) {
@@ -1516,7 +1550,7 @@ export function buildSpotSeoMetadata(
   const parenTrailingToken = parenTokens.length >= 2 ? parenTokens[parenTokens.length - 1] : "";
   const spaceTokens = spotBaseName.split(/\s+/).filter(Boolean);
   const leadingShopPrefixRe =
-    /^(?:そば処|うどん処|手打ちうどん|讃岐うどん|お食事処|食事処|食べ処|喰処|喰い処|御菓子司|御菓子処|菓子司|菓匠苑|菓匠|和菓子司|和菓子処|和菓子店|和菓子|老舗|手打ちそば|手打ち蕎麦|手打ち蕎麦処|蕎麦|うどん|ラーメン|ベーカリー|パン工房|カフェサロン|カフェ|喫茶|コーヒーショップ|珈琲|レストラン|パティスリー|ひだまり小路)$/;
+    /^(?:そば処|うどん処|手打ちうどん|讃岐うどん|お食事処|食事処|食べ処|喰処|喰い処|御菓子司|御菓子処|菓子司|菓匠苑|菓匠|和菓子司|和菓子処|和菓子店|和菓子|老舗|手打ちそば|手打ち蕎麦|手打ち蕎麦処|蕎麦|うどん|ラーメン|ベーカリー|パン工房|カフェサロン|甘味茶房|和カフェ|カフェ|喫茶|コーヒーショップ|珈琲|レストラン|パティスリー|ひだまり小路)$/;
   const branchSuffixRe = /^.+?(?:本店|支店|駅前店|総本店|店)$/;
   const unspacedPrefixMatch =
     spaceTokens.length === 1
@@ -1574,6 +1608,14 @@ export function buildSpotSeoMetadata(
     candidateCoreSegment !== shortPref &&
     !/^[a-zA-Z0-9.&'-]+$/.test(candidateCoreSegment)
       ? candidateCoreSegment
+      : "";
+  const genericAsciiVenueRe =
+    /^(?:cafe|coffee|roastery|bakery|kitchen|restaurant|house|shop|store|market|park|station|hotel|inn|treat|drinks|food|del|mar|est)$/i;
+  const extractedAsciiBrand =
+    spaceTokens.length >= 2 &&
+    /^[a-zA-Z0-9.&'-]{4,}$/.test(trailingShopSegment) &&
+    !genericAsciiVenueRe.test(trailingShopSegment)
+      ? trailingShopSegment
       : "";
   const roleShortProperName =
     (spotBaseName.match(
@@ -1668,6 +1710,14 @@ export function buildSpotSeoMetadata(
           : null,
         prefixWithCompactTail || null,
         extractedShopCore || null,
+        extractedAsciiBrand || null,
+        extractedAsciiBrand && cityCore ? `${extractedAsciiBrand} ${cityCore}` : null,
+        extractedAsciiBrand &&
+        effectiveShortArea &&
+        effectiveShortArea !== cityCore &&
+        effectiveShortArea !== shortPref
+          ? `${extractedAsciiBrand} ${effectiveShortArea}`
+          : null,
         noMiddleDotCore || null,
         noMiddleDotBase && noMiddleDotBase !== spotBaseName ? noMiddleDotBase : null,
         middleDotSpacedBase && middleDotSpacedBase !== spotBaseName
