@@ -236,6 +236,17 @@ export function formatShortAreaLabel(areaName?: string | null): string {
   return s || areaName.trim();
 }
 
+function formatPrefectureAreaChip(areaName?: string | null): string {
+  const shortLabel = formatShortAreaLabel(areaName);
+  if (shortLabel.length > 7 && typeof areaName === "string") {
+    const parenCity = areaName.match(/（([^）]+?)[市区町村]）$/);
+    if (parenCity && parenCity[1] && parenCity[1].length >= 2) {
+      return parenCity[1].trim();
+    }
+  }
+  return shortLabel;
+}
+
 export interface RouteAreaSeoInfo {
   areaName: string;
   shortAreaName: string;
@@ -394,7 +405,23 @@ export function buildRouteSeoMetadata(
           .filter(Boolean)
           .join("・")
       : "";
-  const compactTitleHook = info.titleHook.replace(
+  const areaTailAfterDot = info.areaName.includes("・")
+    ? info.areaName.split("・").slice(1).join("・").replace(/（[^）]*）/g, "").trim()
+    : "";
+  const dedupeCatchphraseArea =
+    Boolean(
+      info.areaName.length > 8 &&
+        areaTailAfterDot.length >= 4 &&
+        info.shortAreaName &&
+        info.shortAreaName !== info.areaName &&
+        typeof rally?.title === "string" &&
+        rally.title.includes(areaTailAfterDot) &&
+        info.titleHook.startsWith(`${info.areaName}の`)
+    );
+  const effectiveTitleHook = dedupeCatchphraseArea
+    ? `${info.shortAreaName}の${info.titleHook.slice(info.areaName.length + 1)}`
+    : info.titleHook;
+  const compactTitleHook = effectiveTitleHook.replace(
     /街歩き・散歩散策コース$/,
     "街歩き・散歩コース"
   );
@@ -713,7 +740,7 @@ export function extractPrefectureHubSeoInfo(
   const subHook = cached?.subHook || "徒歩マップ・所要時間";
 
   const shortAreas = Array.from(
-    new Set(areaNames.map((a) => formatShortAreaLabel(a)).filter(Boolean))
+    new Set(areaNames.map((a) => formatPrefectureAreaChip(a)).filter(Boolean))
   );
   const areaPreview =
     shortAreas.length > 0
@@ -770,7 +797,7 @@ export function buildPrefectureHubSeoMetadata(
 
   const shortAreas = Array.from(
     new Set(
-      hubInfo.areaNames.map((a) => formatShortAreaLabel(a)).filter(Boolean)
+      hubInfo.areaNames.map((a) => formatPrefectureAreaChip(a)).filter(Boolean)
     )
   );
   const areaPreview =
@@ -888,7 +915,7 @@ export function buildPrefectureHubJsonLd(
 
   const shortAreas = Array.from(
     new Set(
-      hubInfo.areaNames.map((a) => formatShortAreaLabel(a)).filter(Boolean)
+      hubInfo.areaNames.map((a) => formatPrefectureAreaChip(a)).filter(Boolean)
     )
   );
   const faqPage = {
@@ -1025,12 +1052,13 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
     return `${label}・アクセス`;
   }
   const isDiningOrFoodShop =
-    /(?:カフェ|喫茶|cafe|restaurant|レストラン|食堂|喰い処|食事処|茶屋|茶房|菓舗|菓子|(?<![ァ-ヴー・])パン(?![ァ-ヴー])|パン屋|パン工房|ベーカリー|bakery|ラーメン|そば|蕎麦|うどん|鮨|寿司|酒造|ブルワリー|朝市|市場|直売店|直売所|漁協|洋食|甘味|和菓子|ちくわ|餅|だんご|団子|まんじゅう|饅頭|スイーツ|ケーキ|パティスリー|割烹|とんかつ|うなぎ|餃子)/i.test(
+    /(?:カフェ|喫茶|cafe|restaurant|レストラン|食堂|喰い処|食事処|茶屋|茶房|菓舗|菓子|(?<![ァ-ヴー・])パン(?![ァ-ヴー])|パン屋|パン工房|ベーカリー|bakery|ラーメン|そば|蕎麦|うどん|鮨|寿司|酒造|ブルワリー|ブルーイング|brewery|taproom|タップルーム|ハンバーガー|朝市|市場|直売店|直売所|漁協|洋食|甘味|和菓子|ちくわ|餅|だんご|団子|まんじゅう|饅頭|スイーツ|ケーキ|パティスリー|割烹|とんかつ|うなぎ|餃子)/i.test(
       spotName
     ) ||
-    /(?:ランチ|モーニング|名物|名産|味わえる|和洋菓子|洋菓子|和菓子|焼き菓子|焼菓子|菓子専門店|スイーツ|菓子店|菓子処|喫茶店|甘味処|食事処|直売店|直売所|漁協直営|海産物|牡蠣|イタリア料理|フランス料理|郷土料理|銘菓|ちくわ|練り物|ロールケーキ|ケーキ|パン屋|ベーカリー|定食|丼もの|お土産|珈琲|手打ちそば|手打ち蕎麦|だんごの専門店)/.test(
-      actualSpotDesc
-    );
+    (!/外観見学/.test(actualSpotDesc) &&
+      /(?:ランチ|モーニング|名物|名産|味わえる|和洋菓子|洋菓子|和菓子|焼き菓子|焼菓子|菓子専門店|スイーツ|菓子店|菓子処|喫茶店|甘味処|食事処|直売店|直売所|漁協直営|海産物|牡蠣|イタリア料理|フランス料理|郷土料理|銘菓|ちくわ|練り物|ロールケーキ|ケーキ|パン屋|ベーカリー|定食|丼もの|お土産|珈琲|手打ちそば|手打ち蕎麦|だんごの専門店|ご当地ハンバーガー|クラフトビール)/i.test(
+        actualSpotDesc
+      ));
   if (isDiningOrFoodShop && !isFacilityOrCraftShop) {
     const spotNameHasCafeWord =
       /(?:カフェ|喫茶|珈琲|コーヒー|cafe|coffee|茶屋)/i.test(spotName);
@@ -1041,6 +1069,23 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
       } else {
         diningFocus = "直売所";
       }
+    } else if (
+      /(?:ブルワリー|ブルーイング|brewery|taproom|タップルーム)/i.test(combinedText)
+    ) {
+      if (/(?:酒蔵|日本酒)/.test(actualSpotDesc)) {
+        diningFocus = "酒蔵・クラフトビール";
+      } else if (/レストラン/.test(combinedText)) {
+        diningFocus = "クラフトビール・レストラン";
+      } else {
+        diningFocus = "クラフトビール";
+      }
+    } else if (
+      /(?:ご当地ハンバーガー|ハンバーガー|グルメバーガー|スペシャルバーガー)/.test(
+        combinedText
+      ) &&
+      !/パスタ/.test(actualSpotDesc)
+    ) {
+      diningFocus = "ハンバーガー";
     } else if (/甘味処/.test(actualSpotDesc)) {
       diningFocus = /(?:喫茶店|純喫茶)/.test(actualSpotDesc)
         ? "甘味処・喫茶"
@@ -1087,6 +1132,9 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
       (/(?:そば|蕎麦)/.test(spotName) ||
         /(?:手打ちそば|手打ち蕎麦|十割そば|二八そば|ざるそば|もりそば|かけそば|おろしそば|出雲そば|割子そば|板そば|田舎そば|蕎麦[処屋店])/.test(
           actualSpotDesc
+        ) ||
+        /(?:「[^」]*(?<!焼き?|中華|沖縄|油|まぜ)(?:そば|蕎麦)」|名物の[^。]*(?<!焼き?|中華|沖縄|油|まぜ)(?:そば|蕎麦))/.test(
+          actualSpotDesc
         )) &&
       !/(?:カフェ|喫茶|レストラン|ケーキ|スイーツ|パン|ベーカリー|cafe|coffee)/i.test(
         spotName
@@ -1126,9 +1174,13 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
       if (/お土産/.test(actualSpotDesc)) {
         diningFocus =
           spotNameHasCafeWord &&
-          /(?:茶葉|珈琲|コーヒー|紅茶|メニュー|スイーツ)/.test(actualSpotDesc)
-            ? "メニュー・お土産"
-            : "お土産";
+          /(?:茶葉|日本茶|和紅茶|抹茶|緑茶)/.test(actualSpotDesc) &&
+          !/(?:珈琲|コーヒー)/.test(actualSpotDesc)
+            ? "茶葉・お土産"
+            : spotNameHasCafeWord &&
+                /(?:茶葉|珈琲|コーヒー|紅茶|メニュー|スイーツ)/.test(actualSpotDesc)
+              ? "メニュー・お土産"
+              : "お土産";
       } else if (
         /(?:コーヒー|珈琲)/.test(actualSpotDesc) &&
         /ドーナツ/.test(actualSpotDesc)
@@ -1767,6 +1819,13 @@ export function buildSpotSeoMetadata(
               "陶都菓匠 虎渓",
               "虎渓",
               ...(cityCore ? [`菓匠 虎渓 ${cityCore}`] : []),
+            ]
+          : []),
+        ...(spotName === "白雪ブルワリービレッジ長寿蔵"
+          ? [
+              "長寿蔵",
+              "白雪 長寿蔵",
+              ...(cityCore ? [`長寿蔵 ${cityCore}`] : []),
             ]
           : []),
         cityCore ? `${spotName} ${cityCore}` : null,

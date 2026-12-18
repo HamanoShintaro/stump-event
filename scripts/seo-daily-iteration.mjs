@@ -1411,6 +1411,17 @@ function formatShortAreaLabel(areaName) {
   return s || areaName.trim();
 }
 
+function formatPrefectureAreaChip(areaName) {
+  const shortLabel = formatShortAreaLabel(areaName);
+  if (shortLabel.length > 7 && typeof areaName === "string") {
+    const parenCity = areaName.match(/（([^）]+?)[市区町村]）$/);
+    if (parenCity && parenCity[1] && parenCity[1].length >= 2) {
+      return parenCity[1].trim();
+    }
+  }
+  return shortLabel;
+}
+
 function buildSmartHookFromSuggestions(
   areaName,
   realSuggestions,
@@ -1914,7 +1925,7 @@ async function discoverAreaSearchIntents(routes, gscRows, skipOverwrite = false)
     ).slice(0, 18);
 
     const shortAreas = Array.from(
-      new Set(areaList.map((a) => formatShortAreaLabel(a)).filter(Boolean))
+      new Set(areaList.map((a) => formatPrefectureAreaChip(a)).filter(Boolean))
     );
     const areaPreview =
       shortAreas.length > 0
