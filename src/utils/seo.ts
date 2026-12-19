@@ -708,6 +708,12 @@ export function extractPrefectureHubSeoInfo(
     for (const names of routeSpotLists) {
       if (liveSpotNames.length >= 16) break;
       const picked =
+        names.find(
+          (n) =>
+            !/駅(?:[（(][^）)]*[）)])?$/.test(n) &&
+            n.length <= 16 &&
+            !liveSpotNames.includes(n)
+        ) ||
         names.find((n) => !/駅(?:[（(][^）)]*[）)])?$/.test(n) && !liveSpotNames.includes(n)) ||
         names.find((n) => !liveSpotNames.includes(n));
       if (picked) {
@@ -973,7 +979,7 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
       spotName
     );
   const isFacilityOrCraftShop =
-    /(?:ファクトリーショップ|美術館|博物館|資料館|ギャラリー|案内所)/.test(
+    /(?:ファクトリーショップ|美術館|博物館|博物苑|資料館|ギャラリー|案内所)/.test(
       combinedText
     ) ||
     (/複合施設/.test(combinedText) && !isCompositeCafeOrDining) ||
@@ -1052,18 +1058,20 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
     return `${label}・アクセス`;
   }
   const isDiningOrFoodShop =
-    /(?:カフェ|喫茶|cafe|restaurant|レストラン|食堂|喰い処|食事処|茶屋|茶房|菓舗|菓子|(?<![ァ-ヴー・])パン(?![ァ-ヴー])|パン屋|パン工房|ベーカリー|bakery|ラーメン|そば|蕎麦|うどん|鮨|寿司|酒造|ブルワリー|ブルーイング|brewery|taproom|タップルーム|ハンバーガー|朝市|市場|直売店|直売所|漁協|洋食|甘味|和菓子|ちくわ|餅|だんご|団子|まんじゅう|饅頭|スイーツ|ケーキ|パティスリー|割烹|とんかつ|うなぎ|餃子)/i.test(
+    /(?:カフェ|喫茶|cafe|restaurant|レストラン|食堂|喰い処|食事処|茶屋|茶房|菓舗|菓子|(?<![ァ-ヴー・])パン(?![ァ-ヴー])|パン屋|パン工房|ベーカリー|bakery|ラーメン|そば|蕎麦|うどん|鮨|寿司|釜めし|釜飯|旬のお料理|酒造|ブルワリー|ブルーイング|brewery|taproom|タップルーム|ハンバーガー|朝市|市場|直売店|直売所|漁協|洋食|甘味|和菓子|ちくわ|餅|だんご|団子|まんじゅう|饅頭|スイーツ|ケーキ|パティスリー|割烹|とんかつ|うなぎ|餃子)/i.test(
       spotName
     ) ||
     (!/外観見学/.test(actualSpotDesc) &&
-      /(?:ランチ|モーニング|名物|名産|味わえる|和洋菓子|洋菓子|和菓子|焼き菓子|焼菓子|菓子専門店|スイーツ|菓子店|菓子処|喫茶店|甘味処|食事処|直売店|直売所|漁協直営|海産物|牡蠣|イタリア料理|フランス料理|郷土料理|銘菓|ちくわ|練り物|ロールケーキ|ケーキ|パン屋|ベーカリー|定食|丼もの|お土産|珈琲|手打ちそば|手打ち蕎麦|だんごの専門店|ご当地ハンバーガー|クラフトビール)/i.test(
+      /(?:ランチ|モーニング|名物|名産|味わえる|和洋菓子|洋菓子|和菓子|焼き菓子|焼菓子|菓子専門店|スイーツ|菓子店|菓子処|喫茶店|甘味処|食事処|直売店|直売所|漁協直営|海産物|牡蠣|イタリア料理|フランス料理|郷土料理|旬の和食|釜めし|銘菓|ちくわ|練り物|ロールケーキ|ケーキ|パン屋|ベーカリー|定食|丼もの|お土産|珈琲|手打ちそば|手打ち蕎麦|だんごの専門店|ご当地ハンバーガー|クラフトビール)/i.test(
         actualSpotDesc
       ));
   if (isDiningOrFoodShop && !isFacilityOrCraftShop) {
     const spotNameHasCafeWord =
       /(?:カフェ|喫茶|珈琲|コーヒー|cafe|coffee|茶屋)/i.test(spotName);
     let diningFocus = "名物";
-    if (/直売[店所]/.test(combinedText)) {
+    if (/(?:釜めし|釜飯)/.test(spotName)) {
+      diningFocus = /和食/.test(actualSpotDesc) ? "釜めし・和食" : "釜めし";
+    } else if (/直売[店所]/.test(combinedText)) {
       if (/直売店/.test(combinedText)) {
         diningFocus = /牡蠣/.test(actualSpotDesc) ? "牡蠣直売店" : "直売店";
       } else {
@@ -1254,8 +1262,9 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
     return `${diningFocus}・アクセス`;
   }
   const isParkOrGarden =
-    /(?:公園|緑地|植物園|庭園)/.test(spotName) &&
-    /(?:入園自由|終日散策自由|散策自由|終日開放|無料開放|芝生広場|広い芝生|芝生|桜|イチョウ|銀杏|紅葉|噴水)/.test(
+    /(?:公園|緑地|植物園|庭園|ラベンダー園|花公園|バラ園|フラワーパーク)/.test(spotName) &&
+    !/(?:神社|大社|神宮)/.test(spotName) &&
+    /(?:入園自由|終日散策自由|散策自由|終日開放|無料開放|芝生広場|広い芝生|芝生|桜|イチョウ|銀杏|紅葉|噴水|ラベンダー)/.test(
       actualSpotDesc
     );
   if (isParkOrGarden) {
@@ -1290,7 +1299,50 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
     if (isShrineOrTemple && /参拝時間/.test(actualSpotDesc)) {
       return `${freeEntryMatch[1]}・参拝時間・アクセス`;
     }
+    if (isShrineOrTemple && /花手水/.test(actualSpotDesc)) {
+      return `${freeEntryMatch[1]}・花手水・アクセス`;
+    }
     return `${freeEntryMatch[1]}・見どころ・アクセス`;
+  }
+  if (
+    !isShrineOrTemple &&
+    !isFacilityOrCraftShop &&
+    /(?:温泉|共同浴場|銭湯|公衆浴場)/.test(spotName) &&
+    /(?:掛け流し|かけ流し|日帰り入浴|日帰り温泉|入浴|露天風呂|大浴場|浴場|大人\d+円)/.test(
+      actualSpotDesc
+    ) &&
+    !/(?:足湯施設|無料足湯|スキンケア|美肌研究所)/.test(combinedText)
+  ) {
+    const onsenHoursLabel =
+      /入浴/.test(actualSpotDesc) && !/営業/.test(actualSpotDesc)
+        ? "入浴時間"
+        : facilityHoursLabel;
+    const onsenFocus = /(?:掛け流し|かけ流し)/.test(actualSpotDesc)
+      ? "掛け流し温泉"
+      : /(?:日帰り温泉|日帰り入浴)/.test(actualSpotDesc)
+        ? "日帰り温泉"
+        : /共同浴場/.test(combinedText)
+          ? "共同浴場"
+          : "温泉";
+    if (/(?:\d{1,2}:\d{2}|営業|開館|入浴\d)/.test(actualSpotDesc)) {
+      return `${onsenHoursLabel}・${onsenFocus}・アクセス`;
+    }
+    if (hasFixedHoliday) {
+      return `定休日・${onsenFocus}・アクセス`;
+    }
+    return `${onsenFocus}・アクセス`;
+  }
+  if (
+    !isFacilityOrCraftShop &&
+    (/(?:特産館|物産館|物産センター|特産品ショップ)/.test(spotName) ||
+      /(?:特産品ショップ|物産館|観光物産館|総合物産館|観光物産センター)/.test(
+        actualSpotDesc.replace(/隣接する[^。]*(?:特産館|物産館)/g, "")
+      ))
+  ) {
+    if (/(?:\d{1,2}:\d{2}|営業)/.test(actualSpotDesc)) {
+      return "営業時間・特産品・お土産・アクセス";
+    }
+    return "特産品・お土産・アクセス";
   }
   const heritageMatch = actualSpotDesc.match(
     /(国宝|重要文化財|登録有形文化財|有形文化財|史跡|世界遺産)/
@@ -1345,6 +1397,7 @@ const SPOT_SEARCH_READING_ALIASES: Record<string, string> = {
   "coffee&treat belong": "ビロング",
   "blue beans roastery": "ブルービーンズロースタリー",
   "葛の花酵母が香る街角パン工房（nora bakery）": "ノラベーカリー",
+  "にぎわい特産館": "にぎわいプラザ",
 };
 
 function resolveSpotReadingAlias(spotName: string): string | null {
@@ -1370,15 +1423,22 @@ function resolveMatchingAreaSegment(
         !/^(?:北海道|東京都|京都府|大阪府|.{2,3}県)$/.test(p)
     );
   if (parts.length <= 1) return null;
+  const genericSubDistrictRe =
+    /^(?:本町|宮町|栄町|幸町|桜町|新町|仲町|元町|寿町|旭町|緑町|大町|中央|北栄|みずほ|文京|東山|西\d+条|東\d+線)$/;
   const haystack = `${spotAddress || ""} ${spotName}`;
-  const exact = parts.find((part) => haystack.includes(part));
+  const exact = parts.find(
+    (part, idx) =>
+      (idx === 0 || !genericSubDistrictRe.test(part)) && haystack.includes(part)
+  );
   if (exact) return exact;
 
   const addrWithoutPrefCity = (spotAddress || "")
     .replace(/^(?:東京都|北海道|(?:京都|大阪)府|.{2,3}県)/, "")
     .replace(/^[^\d\s]+?(?:市[^\d\s]+?区|[市区町村])/, "");
   const districtHaystack = `${addrWithoutPrefCity} ${spotName}`;
-  for (const part of parts) {
+  for (let i = 0; i < parts.length; i++) {
+    const part = parts[i];
+    if (i > 0 && genericSubDistrictRe.test(part)) continue;
     const stripped = part.replace(/^(?:JR|新)/, "").trim();
     if (stripped.length >= 2 && districtHaystack.includes(stripped)) {
       return stripped;
@@ -1827,6 +1887,22 @@ export function buildSpotSeoMetadata(
               "白雪 長寿蔵",
               ...(cityCore ? [`長寿蔵 ${cityCore}`] : []),
             ]
+          : []),
+        ...(spotBaseName.includes("釜めし")
+          ? [
+              spotBaseName.replace(/釜めし/g, "釜飯"),
+              ...(cityCore ? [`${cityCore} 釜飯`, `釜飯 ${cityCore}`] : []),
+              ...(extractedShopCore ? [`${extractedShopCore} 釜飯`] : []),
+            ]
+          : []),
+        ...(spotBaseName === "北星山ラベンダー園"
+          ? ["中富良野町営ラベンダー園", "町営ラベンダー園"]
+          : []),
+        ...(spotBaseName === "住民保養センター 天塩川温泉"
+          ? ["音威子府住民保養センター 天塩川温泉", "音威子府 天塩川温泉"]
+          : []),
+        ...(spotBaseName === "にぎわい特産館"
+          ? ["にぎわいプラザ 中津川", "中津川 栗きんとん"]
           : []),
         cityCore ? `${spotName} ${cityCore}` : null,
         cityCore && compactSpotName !== spotName ? `${compactSpotName} ${cityCore}` : null,

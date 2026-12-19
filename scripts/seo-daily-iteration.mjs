@@ -1175,7 +1175,7 @@ async function fetchGoogleSuggestions(seedQuery) {
     const url =
       "https://suggestqueries.google.com/complete/search?client=firefox&hl=ja&q=" +
       encodeURIComponent(seedQuery);
-    const res = await fetch(url);
+    const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
     if (!res.ok) return [];
     const data = await res.json();
     return Array.isArray(data?.[1]) ? data[1] : [];
@@ -1723,6 +1723,12 @@ async function discoverAreaSearchIntents(routes, gscRows, skipOverwrite = false)
     for (const names of pEntry.routeSpotLists) {
       if (pEntry.spotNames.length >= 18) break;
       const picked =
+        names.find(
+          (n) =>
+            !/駅(?:[（(][^）)]*[）)])?$/.test(n) &&
+            n.length <= 16 &&
+            !pEntry.spotNames.includes(n)
+        ) ||
         names.find((n) => !/駅(?:[（(][^）)]*[）)])?$/.test(n) && !pEntry.spotNames.includes(n)) ||
         names.find((n) => !pEntry.spotNames.includes(n));
       if (picked) {
