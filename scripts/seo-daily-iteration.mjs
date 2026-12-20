@@ -1170,12 +1170,24 @@ export function extractAreaFromTitleOrDesc(title, description, cityName) {
   return null;
 }
 
+let googleSuggestBlocked = false;
+
 async function fetchGoogleSuggestions(seedQuery) {
+  if (googleSuggestBlocked) return [];
   try {
     const url =
       "https://suggestqueries.google.com/complete/search?client=firefox&hl=ja&q=" +
       encodeURIComponent(seedQuery);
     const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
+    if (res.status === 403 || res.status === 429) {
+      if (!googleSuggestBlocked) {
+        console.warn(
+          `⚠️ Google Suggest returned HTTP ${res.status}; preserving cached suggestions for remaining areas.`
+        );
+      }
+      googleSuggestBlocked = true;
+      return [];
+    }
     if (!res.ok) return [];
     const data = await res.json();
     return Array.isArray(data?.[1]) ? data[1] : [];
@@ -1514,7 +1526,18 @@ function buildSmartHookFromSuggestions(
   } else if (!isPrefecture && hasWalkCourse && !mainPhrase.includes("散歩") && !mainPhrase.includes("散策")) {
     subHooks.push("散歩・散策");
   }
-  if (subHooks.length === 0) subHooks.push("徒歩マップ・所要時間");
+  if (subHooks.length === 0) {
+    subHooks.push("徒歩マップ・所要時間");
+  } else if (!isPrefecture && subHooks.length === 1) {
+    if (!subHooks[0].includes("マップ") && !subHooks[0].includes("徒歩")) {
+      subHooks.push("徒歩マップ");
+    } else if (
+      !subHooks[0].includes("所要時間") &&
+      !subHooks[0].includes("車なし")
+    ) {
+      subHooks.push("所要時間");
+    }
+  }
 
   return {
     titleHook: `${areaName}の${mainPhrase}`,
@@ -1811,17 +1834,7 @@ async function discoverAreaSearchIntents(routes, gscRows, skipOverwrite = false)
       }
     }
 
-    // 実際のGoogleサジェスト＋GSCクエリのみでフックを判定（フォールバック混ぜ前）
-    const realSuggestions = [...filteredSuggestions];
-
-    const { titleHook, subHook } = buildSmartHookFromSuggestions(
-      areaName,
-      realSuggestions,
-      gscTopQueries,
-      info.sampleCategory
-    );
-
-    // Ensure essential high-intent walking/strolling queries are also represented in keywords list
+    // Fallback intents list (used both for cache separation and keyword padding)
     const fallbackIntents = [
       `${areaName} 街歩き`,
       `${areaName} 散歩コース`,
@@ -1830,6 +1843,68 @@ async function discoverAreaSearchIntents(routes, gscRows, skipOverwrite = false)
       `${areaName} 散歩 所要時間`,
       `${areaName} 路地 散歩`,
     ];
+
+    // If Google Suggest returned empty (e.g. HTTP 403/429 or transient error), preserve cached Google Suggest keywords
+    const existingEntry =
+      existingData.byAreaName?.[areaName] ||
+      info.routeIds.map((rid) => existingData.byRouteId?.[rid]).find(Boolean);
+    const suggestUnavailable = rawSuggestions.length === 0;
+    if (filteredSuggestions.length === 0 && existingEntry && Array.isArray(existingEntry.topSearchKeywords)) {
+      const excludeSet = new Set([
+        ...(Array.isArray(existingEntry.gscTopQueries)
+          ? existingEntry.gscTopQueries
+          : []),
+        ...(existingEntry.line
+          ? [
+              `${existingEntry.line} 街歩き`,
+              `${existingEntry.line} 散策`,
+              `${existingEntry.line} 散歩`,
+            ]
+          : []),
+        ...(Array.isArray(existingEntry.tags) ? existingEntry.tags : []),
+      ]);
+      for (const kw of existingEntry.topSearchKeywords) {
+        if (
+          typeof kw === "string" &&
+          !excludeSet.has(kw) &&
+          !isExcludedGscQuery(kw) &&
+          !filteredSuggestions.includes(kw)
+        ) {
+          filteredSuggestions.push(kw);
+        }
+      }
+    }
+
+    // 実際のGoogleサジェスト＋GSCクエリのみでフックを判定（フォールバック混ぜ前）
+    const realSuggestions = [...filteredSuggestions];
+
+    let { titleHook, subHook } = buildSmartHookFromSuggestions(
+      areaName,
+      realSuggestions,
+      gscTopQueries,
+      info.sampleCategory
+    );
+
+    if (suggestUnavailable && existingEntry?.titleHook && existingEntry?.subHook) {
+      // Suggest取得不可時は全件サジェストから生成済みの既存フックを保持し、GSC新要素と単一subHook補完のみ適用する
+      titleHook = existingEntry.titleHook;
+      subHook = existingEntry.subHook;
+      const gscJoined = gscTopQueries.join(" ");
+      if (/アーケード/.test(gscJoined) && !subHook.includes("アーケード")) {
+        subHook = subHook.includes("徒歩マップ")
+          ? "アーケード・徒歩マップ"
+          : `アーケード・${subHook.split("・")[0]}`;
+      }
+      if (!subHook.includes("・")) {
+        if (!subHook.includes("マップ") && !subHook.includes("徒歩")) {
+          subHook = `${subHook}・徒歩マップ`;
+        } else if (!subHook.includes("所要時間") && !subHook.includes("車なし")) {
+          subHook = `${subHook}・所要時間`;
+        }
+      }
+    }
+
+    // Ensure essential high-intent walking/strolling queries are also represented in keywords list
     for (const fb of fallbackIntents) {
       if (filteredSuggestions.length < 8 && !filteredSuggestions.includes(fb)) {
         filteredSuggestions.push(fb);
@@ -1904,16 +1979,11 @@ async function discoverAreaSearchIntents(routes, gscRows, skipOverwrite = false)
       fetchGoogleSuggestions(`${shortPref} 街歩き`),
     ]);
 
-    const filteredPrefSuggestions = Array.from(
+    const rawPrefSuggestions = Array.from(
       new Set([...sugPrefSanpo, ...sugPrefMachiaruki])
-    ).filter((s) => isOutingIntentSuggestion(s, shortPref, pref));
-
-    const { titleHook, subHook } = buildSmartHookFromSuggestions(
-      pref,
-      filteredPrefSuggestions,
-      gscTopQueries,
-      categoryList[0] || "",
-      true
+    );
+    const filteredPrefSuggestions = rawPrefSuggestions.filter((s) =>
+      isOutingIntentSuggestion(s, shortPref, pref)
     );
 
     const fallbackPrefKeywords = [
@@ -1925,6 +1995,41 @@ async function discoverAreaSearchIntents(routes, gscRows, skipOverwrite = false)
       ...lineList.slice(0, 6).map((l) => `${l} 街歩き`),
       ...areaList.slice(0, 6).map((a) => `${a} 街歩き`),
     ];
+
+    const existingPref = existingData.byPrefecture?.[pref];
+    const prefSuggestUnavailable = rawPrefSuggestions.length === 0;
+    if (filteredPrefSuggestions.length === 0 && existingPref && Array.isArray(existingPref.topSearchKeywords)) {
+      const excludePrefSet = new Set([
+        ...(Array.isArray(existingPref.gscTopQueries)
+          ? existingPref.gscTopQueries
+          : []),
+        ...lineList.map((l) => `${l} 街歩き`),
+        ...areaList.filter((a) => a !== shortPref).map((a) => `${a} 街歩き`),
+      ]);
+      for (const kw of existingPref.topSearchKeywords) {
+        if (
+          typeof kw === "string" &&
+          !excludePrefSet.has(kw) &&
+          !isExcludedGscQuery(kw) &&
+          !filteredPrefSuggestions.includes(kw)
+        ) {
+          filteredPrefSuggestions.push(kw);
+        }
+      }
+    }
+
+    let { titleHook, subHook } = buildSmartHookFromSuggestions(
+      pref,
+      filteredPrefSuggestions,
+      gscTopQueries,
+      categoryList[0] || "",
+      true
+    );
+
+    if (prefSuggestUnavailable && existingPref?.titleHook && existingPref?.subHook) {
+      titleHook = existingPref.titleHook;
+      subHook = existingPref.subHook;
+    }
 
     const topSearchKeywords = Array.from(
       new Set([...gscTopQueries, ...filteredPrefSuggestions, ...fallbackPrefKeywords])

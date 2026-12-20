@@ -415,7 +415,11 @@ export function buildRouteSeoMetadata(
         info.shortAreaName &&
         info.shortAreaName !== info.areaName &&
         typeof rally?.title === "string" &&
-        rally.title.includes(areaTailAfterDot) &&
+        (rally.title.includes(areaTailAfterDot) ||
+          (/(?:の旅|(?:[一-龠々ヶァ-ヶー]|まち)と[一-龠々ヶァ-ヶー])/.test(
+            areaTailAfterDot
+          ) &&
+            rally.title.includes(info.shortAreaName))) &&
         info.titleHook.startsWith(`${info.areaName}の`)
     );
   const effectiveTitleHook = dedupeCatchphraseArea
@@ -1097,7 +1101,9 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
     } else if (/甘味処/.test(actualSpotDesc)) {
       diningFocus = /(?:喫茶店|純喫茶)/.test(actualSpotDesc)
         ? "甘味処・喫茶"
-        : "甘味処";
+        : /栗きんとん/.test(actualSpotDesc)
+          ? "栗きんとん・甘味処"
+          : "甘味処";
     } else if (!spotNameHasCafeWord && /(?:喫茶店|純喫茶)/.test(actualSpotDesc)) {
       diningFocus = "喫茶";
     } else if (
