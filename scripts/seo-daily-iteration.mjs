@@ -1449,6 +1449,7 @@ function buildSmartHookFromSuggestions(
   const hasFoodWalk = /食べ歩き/.test(joined);
   const hasGscGourmet = /グルメ/.test(gscJoined);
   const hasGscArcade = /アーケード/.test(gscJoined);
+  const hasGscCastle = isPrefecture && /城めぐり/.test(gscJoined);
   const hasCafeOnly = /カフェ/.test(joined);
   const hasLunchCafe = /ランチ|カフェ|グルメ/.test(joined);
   const hasMap = /マップ/.test(joined);
@@ -1510,6 +1511,7 @@ function buildSmartHookFromSuggestions(
     subHooks.push("車なし・徒歩");
   }
   if (hasFoodWalk && !mainPhrase.includes("食べ歩き")) subHooks.push("食べ歩き");
+  if (hasGscCastle) subHooks.push("城めぐり");
   if (!isPrefecture && hasGscArcade) subHooks.push("アーケード");
   if (hasMap) subHooks.push("徒歩マップ");
   if (hasDuration) subHooks.push("所要時間");
@@ -2026,9 +2028,13 @@ async function discoverAreaSearchIntents(routes, gscRows, skipOverwrite = false)
       true
     );
 
+    const hasCastleGsc = gscTopQueries.some((q) => /城めぐり/.test(q));
     if (prefSuggestUnavailable && existingPref?.titleHook && existingPref?.subHook) {
       titleHook = existingPref.titleHook;
       subHook = existingPref.subHook;
+      if (hasCastleGsc && !subHook.includes("城めぐり")) {
+        subHook = `城めぐり・${subHook.split("・")[0]}`;
+      }
     }
 
     const topSearchKeywords = Array.from(
@@ -2047,9 +2053,10 @@ async function discoverAreaSearchIntents(routes, gscRows, skipOverwrite = false)
         ? pInfo.spotNames.slice(0, 3).join("、")
         : "";
 
+    const castleLeadPrefix = hasCastleGsc ? "城めぐり・城下町散策をはじめ、" : "";
     const leadSummary =
       routeCount >= 3
-        ? `車なし・徒歩で半日から巡れる${pref}の街歩き・散歩ルート全${routeCount}コース（徒歩マップ・所要時間付き）。${areaPreview}を中心に${spotPreview ? `${spotPreview}など` : ""}計${spotCount}箇所を訪ね、土地の物語としるしを辿れます。`
+        ? `車なし・徒歩で半日から巡れる${pref}の街歩き・散歩ルート全${routeCount}コース（徒歩マップ・所要時間付き）。${castleLeadPrefix}${areaPreview}を中心に${spotPreview ? `${spotPreview}など` : ""}計${spotCount}箇所を訪ね、土地の物語としるしを辿れます。`
         : `${pref}では現在、${areaPreview}をめぐる街歩きルート（全${routeCount}ルート・${spotCount}箇所のスポット）を公開中です。${spotPreview ? `${spotPreview}など、` : ""}ガイドブックだけでは見えない街の物語を徒歩で辿りながら、訪れた場所のしるし（SHUIN）を刻むことができます。順次${pref}内の新たな駅・エリアのルートも拡充しています。`;
 
     byPrefecture[pref] = {
