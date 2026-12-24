@@ -1427,13 +1427,45 @@ function formatShortAreaLabel(areaName) {
 
 function formatPrefectureAreaChip(areaName) {
   const shortLabel = formatShortAreaLabel(areaName);
-  if (shortLabel.length > 7 && typeof areaName === "string") {
+  if (
+    (shortLabel.length > 7 ||
+      (shortLabel.length >= 6 && shortLabel.includes("と"))) &&
+    typeof areaName === "string"
+  ) {
     const parenCity = areaName.match(/（([^）]+?)[市区町村]）$/);
     if (parenCity && parenCity[1] && parenCity[1].length >= 2) {
       return parenCity[1].trim();
     }
   }
   return shortLabel;
+}
+
+const PREFECTURE_REPRESENTATIVE_AREAS = {
+  北海道: ["札幌", "小樽", "函館", "旭川", "帯広", "釧路", "川湯温泉"],
+  青森県: ["青森", "弘前", "八戸", "浅虫温泉"],
+  茨城県: ["水戸", "笠間", "那珂湊", "牛久", "古河"],
+  千葉県: ["成田山表参道", "佐原", "勝浦", "館山", "銚子", "柏", "松戸"],
+  東京都: ["自由が丘", "中目黒", "代官山", "目黒", "新柴又"],
+  長野県: ["長野", "松本", "小布施", "別所温泉", "奈良井宿", "安曇野"],
+  岐阜県: ["岐阜", "高山", "下呂温泉", "郡上八幡", "飛驒古川", "大垣", "中津川"],
+  静岡県: ["熱海", "三島", "駿府城下", "下田", "修善寺", "浜松城下"],
+  三重県: ["伊勢市", "鳥羽", "松阪", "桑名宿", "四日市", "津城跡と津観音"],
+  滋賀県: ["大津", "彦根", "長浜", "近江八幡", "石山寺"],
+  京都府: ["京都", "宇治", "天橋立", "伏見桃山", "亀岡"],
+  福岡県: ["太宰府", "門司港", "小倉", "西鉄柳川", "久留米"],
+};
+
+function prioritizePrefectureAreaChips(prefecture, shortAreas) {
+  const priorityList = PREFECTURE_REPRESENTATIVE_AREAS[prefecture];
+  if (!priorityList || priorityList.length === 0) return shortAreas;
+  return [...shortAreas].sort((a, b) => {
+    const idxA = priorityList.indexOf(a);
+    const idxB = priorityList.indexOf(b);
+    if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+    if (idxA !== -1) return -1;
+    if (idxB !== -1) return 1;
+    return 0;
+  });
 }
 
 function buildSmartHookFromSuggestions(
@@ -2043,8 +2075,11 @@ async function discoverAreaSearchIntents(routes, gscRows, skipOverwrite = false)
       new Set([...gscTopQueries, ...filteredPrefSuggestions, ...fallbackPrefKeywords])
     ).slice(0, 18);
 
-    const shortAreas = Array.from(
-      new Set(areaList.map((a) => formatPrefectureAreaChip(a)).filter(Boolean))
+    const shortAreas = prioritizePrefectureAreaChips(
+      pref,
+      Array.from(
+        new Set(areaList.map((a) => formatPrefectureAreaChip(a)).filter(Boolean))
+      )
     );
     const areaPreview =
       shortAreas.length > 0
