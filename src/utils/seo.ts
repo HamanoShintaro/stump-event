@@ -471,9 +471,10 @@ export function buildRouteSeoMetadata(
     .replace(/(?:・|^)徒歩(?=・|$)/g, (m) =>
       info.subHook.includes("徒歩マップ") ? "" : m
     )
+    .replace(/(?:・|^)所要時間(?=・|$)/g, "")
     .replace(/^・+|・+$/g, "")
     .replace(/・{2,}/g, "・");
-  const seoTitle = `${routeHeadline}｜${rally.title}（徒歩約${mins}分・${compactSubHook || info.subHook}）`;
+  const seoTitle = `${routeHeadline}｜${rally.title}（徒歩約${mins}分・${compactSubHook || "徒歩マップ"}）`;
 
   const spotsPreview =
     info.spotNames.length > 0
@@ -1083,7 +1084,15 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
   if (isBakeryShop) {
     const isBakeryAndSweets =
       /(?:パン・洋菓子|パンと洋菓子|シュークリーム)/.test(actualSpotDesc);
-    const bakeryLabel = isBakeryAndSweets ? "パン・洋菓子" : "焼きたてパン";
+    const hasBakeryCafe =
+      /(?:ベーカリー＆カフェ|ベーカリーカフェ|カフェも併設|カフェ併設|カフェ席|イートイン|カフェ\d{1,2}:\d{2})/.test(
+        actualSpotDesc
+      );
+    const bakeryLabel = isBakeryAndSweets
+      ? "パン・洋菓子"
+      : hasBakeryCafe
+        ? "焼きたてパン・カフェ"
+        : "焼きたてパン";
     if (/(?:\d{1,2}:\d{2}|営業)/.test(actualSpotDesc)) {
       return `営業時間・${bakeryLabel}・アクセス`;
     }
@@ -1424,7 +1433,10 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
     }
     if (
       diningFocus === "名物" &&
-      (spotNameHasCafeWord || /(?:喫茶店|純喫茶|お食事喫茶)/.test(combinedText))
+      (spotNameHasCafeWord ||
+        /(?:喫茶店|純喫茶|お食事喫茶|カフェ＆ショップ|カフェ・ショップ)/.test(
+          combinedText
+        ))
     ) {
       if (/モーニング/.test(actualSpotDesc) && !/ランチ/.test(actualSpotDesc)) {
         diningFocus = /(?:珈琲|コーヒー)/.test(actualSpotDesc)
@@ -1432,6 +1444,8 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
           : "喫茶・モーニング";
       } else if (/(?:喫茶店|純喫茶|お食事喫茶|喫茶)/.test(combinedText)) {
         diningFocus = "喫茶・名物";
+      } else if (/(?:カフェ＆ショップ|カフェ・ショップ)/.test(actualSpotDesc)) {
+        diningFocus = "カフェ＆ショップ・名物";
       } else if (/(?:カフェ|cafe)/i.test(spotName)) {
         diningFocus = "カフェ・名物";
       }
@@ -1561,10 +1575,13 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
         actualSpotDesc.replace(/隣接する[^。]*(?:特産館|物産館)/g, "")
       ))
   ) {
+    const specialtyLabel = /栗きんとん/.test(actualSpotDesc)
+      ? "栗きんとん・お土産"
+      : "特産品・お土産";
     if (/(?:\d{1,2}:\d{2}|営業)/.test(actualSpotDesc)) {
-      return "営業時間・特産品・お土産・アクセス";
+      return `営業時間・${specialtyLabel}・アクセス`;
     }
-    return "特産品・お土産・アクセス";
+    return `${specialtyLabel}・アクセス`;
   }
   const heritageMatch = actualSpotDesc.match(
     /(国宝|重要文化財|登録有形文化財|有形文化財|特別史跡|史跡|特別名勝|世界遺産|名勝)/
@@ -2145,7 +2162,12 @@ export function buildSpotSeoMetadata(
           ? ["音威子府住民保養センター 天塩川温泉", "音威子府 天塩川温泉"]
           : []),
         ...(spotBaseName === "にぎわい特産館"
-          ? ["にぎわいプラザ 中津川", "中津川 栗きんとん"]
+          ? [
+              "にぎわいプラザ 中津川",
+              "中津川 にぎわいプラザ",
+              "中津川にぎわいプラザ",
+              "中津川 栗きんとん",
+            ]
           : []),
         ...(spotBaseName === "久礼大正町市場"
           ? [
@@ -2319,10 +2341,10 @@ export function buildSpotSeoMetadata(
       `${spot.name} デート`,
       `${spot.name} 散歩`,
       `${spot.name} 街歩き`,
-      areaInfo.areaName,
-      ...(cleanSpotCity && cleanSpotCity !== areaInfo.areaName ? [cleanSpotCity] : []),
-      `${areaInfo.areaName} デート`,
-      `${areaInfo.areaName} 散策`,
+      areaInfo.shortAreaName,
+      ...(cleanSpotCity && cleanSpotCity !== areaInfo.shortAreaName ? [cleanSpotCity] : []),
+      `${areaInfo.shortAreaName} デート`,
+      `${areaInfo.shortAreaName} 散策`,
       ...areaInfo.topSearchKeywords.slice(0, 5),
       "SHUIN",
       "まちのしるし",

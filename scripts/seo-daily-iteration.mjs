@@ -1314,6 +1314,8 @@ const NOISE_PATTERNS = [
   /マラソン/,
   /ボランティア/,
   /黒岩正和/,
+  /^解体$/,
+  /解体(?:業|工事|費用|見積)/,
 ];
 
 const NON_TARGET_GSC_PATTERNS = [
@@ -1342,6 +1344,8 @@ const NON_TARGET_GSC_PATTERNS = [
   /ボランティア/,
   /犬(?:の|\s)*散歩/,
   /黒岩正和/,
+  /^解体$/,
+  /解体(?:業|工事|費用|見積)/,
 ];
 
 function isExcludedGscQuery(q) {
