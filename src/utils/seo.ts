@@ -445,16 +445,17 @@ export function buildRouteSeoMetadata(
     : "";
   const dedupeCatchphraseArea =
     Boolean(
-      info.areaName.length > 8 &&
+      info.areaName.length >= 8 &&
         areaTailAfterDot.length >= 4 &&
         info.shortAreaName &&
         info.shortAreaName !== info.areaName &&
         typeof rally?.title === "string" &&
-        (rally.title.includes(areaTailAfterDot) ||
-          (/(?:の旅|(?:[一-龠々ヶァ-ヶー]|まち)と[一-龠々ヶァ-ヶー])/.test(
+        ((info.areaName.length > 8 && rally.title.includes(areaTailAfterDot)) ||
+          (/(?:の旅|の(?:降る)?里|町並み|(?:[一-龠々ヶァ-ヶー]|まち)と[一-龠々ヶァ-ヶー])/.test(
             areaTailAfterDot
           ) &&
-            rally.title.includes(info.shortAreaName))) &&
+            (rally.title.includes(info.shortAreaName) ||
+              rally.title.includes(areaTailAfterDot)))) &&
         info.titleHook.startsWith(`${info.areaName}の`)
     );
   const effectiveTitleHook = dedupeCatchphraseArea
@@ -1473,12 +1474,12 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
   const isParkOrGarden =
     /(?:公園|緑地|植物園|庭園|ラベンダー園|花公園|バラ園|フラワーパーク)/.test(spotName) &&
     !/(?:神社|大社|神宮)/.test(spotName) &&
-    /(?:入園自由|終日散策自由|散策自由|終日開放|常時開放|無料開放|終日見学自由|見学自由|芝生広場|広い芝生|芝生|桜|イチョウ|銀杏|紅葉|噴水|ラベンダー)/.test(
+    /(?:入園自由|終日散策自由|散策自由|24時間開放|終日開放|常時開放|無料開放|終日見学自由|見学自由|入園無料|芝生広場|広い芝生|芝生|桜|イチョウ|銀杏|紅葉|噴水|ラベンダー)/.test(
       actualSpotDesc
     );
   if (isParkOrGarden) {
     const parkFreeMatch = actualSpotDesc.match(
-      /(終日散策自由|散策自由|終日開放|常時開放|無料開放|終日見学自由|見学自由|入園自由|入園無料)/
+      /(終日散策自由|散策自由|24時間開放|終日開放|常時開放|無料開放|終日見学自由|見学自由|入園自由|入園無料)/
     );
     if (parkFreeMatch) {
       return `${parkFreeMatch[1]}・見どころ・アクセス`;
@@ -1513,23 +1514,39 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
                   ? "見学時間"
                   : "開園時間"
           : "営業時間";
+  const heritageMatch = actualSpotDesc.match(
+    /(国宝|重要文化財|登録有形文化財|有形文化財|特別史跡|史跡|特別名勝|世界遺産|名勝)/
+  );
+  const heritageLabel =
+    heritageMatch && !spotName.includes(heritageMatch[1])
+      ? heritageMatch[1]
+      : null;
   const freeEntryMatch = actualSpotDesc.match(
     isFacilityOrCraftShop
-      ? /(入場無料|入館無料|入園無料|拝観無料|参拝自由|終日参拝可|参拝無料|見学自由|終日散策自由|散策自由|終日開放|無料開放)/
-      : /(入場無料|入館無料|入園無料|拝観無料|参拝自由|終日参拝可|参拝無料|見学自由|終日散策自由|散策自由|終日開放|常時開放|無料開放)/
+      ? /(入場無料|入館無料|入園無料|拝観無料|参拝自由|終日参拝可|参拝無料|見学自由|終日散策自由|散策自由|24時間開放|終日開放|無料開放)/
+      : /(入場無料|入館無料|入園無料|拝観無料|参拝自由|終日参拝可|参拝無料|見学自由|終日散策自由|散策自由|24時間開放|終日開放|常時開放|無料開放)/
   );
   if (freeEntryMatch) {
     if (/(?:\d{1,2}:\d{2}|営業|開館時間)/.test(actualSpotDesc)) {
       if (facilityHoursLabel === "社務所受付") {
-        return `${freeEntryMatch[1]}・${facilityHoursLabel}・アクセス`;
+        return heritageLabel
+          ? `${heritageLabel}・${freeEntryMatch[1]}・${facilityHoursLabel}・アクセス`
+          : `${freeEntryMatch[1]}・${facilityHoursLabel}・アクセス`;
       }
-      return `${facilityHoursLabel}・${freeEntryMatch[1]}・アクセス`;
+      return heritageLabel
+        ? `${facilityHoursLabel}・${heritageLabel}・${freeEntryMatch[1]}・アクセス`
+        : `${facilityHoursLabel}・${freeEntryMatch[1]}・アクセス`;
     }
     if (isShrineOrTemple && /参拝時間/.test(actualSpotDesc)) {
-      return `${freeEntryMatch[1]}・参拝時間・アクセス`;
+      return heritageLabel
+        ? `${heritageLabel}・${freeEntryMatch[1]}・参拝時間・アクセス`
+        : `${freeEntryMatch[1]}・参拝時間・アクセス`;
     }
     if (isShrineOrTemple && /花手水/.test(actualSpotDesc)) {
       return `${freeEntryMatch[1]}・花手水・アクセス`;
+    }
+    if (heritageLabel) {
+      return `${heritageLabel}・${freeEntryMatch[1]}・アクセス`;
     }
     return `${freeEntryMatch[1]}・見どころ・アクセス`;
   }
@@ -1583,9 +1600,6 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
     }
     return `${specialtyLabel}・アクセス`;
   }
-  const heritageMatch = actualSpotDesc.match(
-    /(国宝|重要文化財|登録有形文化財|有形文化財|特別史跡|史跡|特別名勝|世界遺産|名勝)/
-  );
   if (heritageMatch) {
     if (/(?:\d{1,2}:\d{2}|営業|開館時間)/.test(actualSpotDesc)) {
       return `${facilityHoursLabel}・${heritageMatch[1]}・アクセス`;
@@ -1647,6 +1661,7 @@ const SPOT_SEARCH_READING_ALIASES: Record<string, string> = {
   "にぎわい特産館": "にぎわいプラザ",
   "藝術喫茶 清水温泉": "芸術喫茶 清水温泉",
   "菓匠苑 梅ぞの 橿原店": "梅園",
+  "徳川家康最後陣地": "徳川家康最後陣跡",
 };
 
 function resolveSpotReadingAlias(spotName: string): string | null {
@@ -2029,6 +2044,13 @@ export function buildSpotSeoMetadata(
           /^(.{3,}?)(?<!商|書|百貨|専門|喫茶|和菓子|洋菓子|直売|飲食|売|支|本|名|飯|酒|茶|の|る|た|い|し)店$/
         ) || [])[1] || ""
       : "";
+  const unspacedDirectSaleMatch =
+    spaceTokens.length === 1
+      ? spotBaseName.match(/^(.{2,}?)(直売本舗|直売所|直売店)$/)
+      : null;
+  const unspacedDirectSaleSpaced = unspacedDirectSaleMatch
+    ? `${unspacedDirectSaleMatch[1]} ${unspacedDirectSaleMatch[2]}`
+    : "";
   const fuKanjiVariant = spotBaseName.includes("冨")
     ? spotBaseName.replace(/冨/g, "富")
     : "";
@@ -2069,6 +2091,10 @@ export function buildSpotSeoMetadata(
         unspacedPrefixSpaced || null,
         unspacedCore || null,
         unspacedShopStem || null,
+        unspacedDirectSaleSpaced || null,
+        unspacedDirectSaleSpaced && cityCore
+          ? `${unspacedDirectSaleSpaced} ${cityCore}`
+          : null,
         fuKanjiVariant || null,
         artKanjiVariant || null,
         artKanjiCompact && artKanjiCompact !== artKanjiVariant ? artKanjiCompact : null,
@@ -2186,6 +2212,17 @@ export function buildSpotSeoMetadata(
         ...(spotBaseName === "渉成園" ? ["枳殻邸", "枳殻邸 京都"] : []),
         ...(spotBaseName === "吹揚神社"
           ? ["吹揚公園", "吹揚公園 今治", "吹揚城", "今治城 吹揚公園"]
+          : []),
+        ...(spotBaseName === "徳川家康最後陣地"
+          ? [
+              "徳川家康最後陣跡",
+              "徳川家康最後陣跡 関ケ原",
+              "陣場野公園",
+              "床几場",
+            ]
+          : []),
+        ...(spotBaseName === "紅家 紅粉屋九右衛門"
+          ? ["紅屋", "紅屋 藤枝", "長寿柿 紅屋"]
           : []),
         ...(/(?:駅弁店|駅弁屋|名物駅弁|駅弁)/.test(actualSpotDesc) &&
         !/駅(?:[（(][^）)]*[）)])?$/.test(spotName.trim())
