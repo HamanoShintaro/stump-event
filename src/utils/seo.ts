@@ -1038,7 +1038,7 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
   const combinedText = `${spotName} ${actualSpotDesc}`;
   const hasCraftWorkshop =
     /工房/.test(combinedText) &&
-    !/(?:カフェ|caf[eé]|コーヒー|珈琲|レストラン|食堂|ベーカリー|パン|パティスリー|菓子|ケーキ)/i.test(
+    !/(?:カフェ|caf[eé]|コーヒー|珈琲|レストラン|食堂|食事処|中国料理|中華料理|ラーメン|味工房|ベーカリー|パン|パティスリー|菓子|ケーキ)/i.test(
       spotName
     ) &&
     !/(?:パン|麦|菓子|ケーキ|スイーツ|珈琲|コーヒー|麺|そば|蕎麦|うどん|チーズ|味噌|抹茶|チョコレート|ビール)工房/.test(
@@ -1065,7 +1065,7 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
     (/(?:神社|大社|神宮|八幡宮|(?<![ァ-ヴー])寺(?![町内店])|寺院)/.test(
       spotName
     ) &&
-      !/(?:店|本店|支店|本舗|本家|食堂|カフェ|喫茶|ベーカリー|駅|ギャラリー|茶寮)/.test(
+      !/(?:店|本店|支店|本舗|本家|食堂|カフェ|喫茶|ベーカリー|駅|ギャラリー|茶寮|cafe|caf[eé]|coffee|bar|restaurant|bakery|roastery)/i.test(
         spotName
       ));
   const isOnsenVenue =
@@ -1077,10 +1077,23 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
   const isHistoricRuinsSite =
     /(?:御茶屋跡|酒造跡|城跡|城址|陣屋跡)/.test(spotName) &&
     !/(?:カフェ|食堂|レストラン|喫茶|直売)/.test(spotName);
+  const isInFacilitySpecialtyShop =
+    /(?:COFFEE|珈琲|カフェ|caf[eé])/i.test(spotName) ||
+    /(?:1階|一階)にある(?:自家焙煎)?(?:スペシャルティコーヒー専門店|コーヒー専門店|珈琲専門店|カフェ|レストラン)/.test(
+      actualSpotDesc
+    );
+  const actualSpotDescWithoutNearbyFacility = actualSpotDesc.replace(
+    /(?:美術館|博物館|博物苑|資料館)(?:の(?:近く|そば|隣|向かい|前|周辺|目の前)|から徒歩)/g,
+    ""
+  );
   const isFacilityOrCraftShop =
-    /(?:ファクトリーショップ|美術館|博物館|博物苑|資料館|案内所|文化発信拠点|蔦屋書店|専門書店)/.test(
-      combinedText
-    ) ||
+    /(?:ファクトリーショップ|蔦屋書店|専門書店)/.test(combinedText) ||
+    (/(?:美術館|博物館|博物苑|資料館|文化発信拠点)/.test(
+      `${spotName} ${actualSpotDescWithoutNearbyFacility}`
+    ) &&
+      !isInFacilitySpecialtyShop) ||
+    (/案内所/.test(combinedText) &&
+      !/(?:カフェ|珈琲|コーヒー)/i.test(combinedText)) ||
     (/記念館/.test(spotName) &&
       !/(?:カフェ|食堂|レストラン|菓子)/.test(spotName)) ||
     (/ギャラリー/.test(combinedText) && !isGalleryCafe) ||
@@ -1186,28 +1199,28 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
     !/(?:海鮮|鮮魚|魚介|水産|海産|営業時間|\d{1,2}:\d{2})/.test(actualSpotDesc);
   const spotHasFoodShopName =
     !isFreeArcadeMarket &&
-    /(?:カフェ|喫茶|珈琲|コーヒー|coffee|caf[eé]|ロースタリー|roastery|ティールーム|レストラン|restaurant|食堂|喰い処|食事処|ドライブイン|(?<!高|御)茶屋(?!跡)|茶房|茶寮|菓舗|菓子|(?<![ァ-ヴー・])パン(?![ァ-ヴー])|パン屋|パン工房|ベーカリー|bakery|ラーメン|らーめん|そば|蕎麦|うどん|鮨|寿司|釜めし|釜飯|旬のお料理|酒造(?!跡)|ブルワリー|ブルーイング|brewery|taproom|タップルーム|ハンバーガー|朝市|(?<!一日)市場|の市(?![民街役電長舎政議])|直売店|直売所|漁協|洋食|甘味|和菓子|ちくわ|餅|だんご|団子|まんじゅう|饅頭|スイーツ|ケーキ|パティスリー|割烹|とんかつ|うなぎ|鰻|餃子)/i.test(
+    /(?:カフェ|喫茶|珈琲|コーヒー|coffee|caf[eé]|ロースタリー|roastery|ティールーム|レストラン|restaurant|食堂|喰い処|食事処|めん処|麺処|ドライブイン|(?<!高|御)茶屋(?!跡)|茶房|茶寮|菓舗|菓子|(?<![ァ-ヴー・])パン(?![ァ-ヴー])|パン屋|パン工房|ベーカリー|bakery|ラーメン|らーめん|そば|蕎麦|うどん|鮨|寿司|釜めし|釜飯|旬のお料理|酒造(?!跡)|ブルワリー|ブルーイング|brewery|taproom|タップルーム|ハンバーガー|朝市|(?<!一日)市場|の市(?![民街役電長舎政議])|直売店|直売所|漁協|洋食|甘味|和菓子|ちくわ|餅|だんご|団子|まんじゅう|饅頭|スイーツ|ケーキ|パティスリー|ジェラテリア|クレープ|ドーナツ(?!状|型)|お好み焼|かつ丼|割烹|とんかつ|うなぎ|鰻|餃子)/i.test(
       spotName
     );
   const isNonFoodVenueName =
-    /(?:公園|庭園|神社|大社|神宮|寺院|図書館|駅|美術館|博物館|記念館|書店|マーケット|細道|裏通り|ホテル|モール|通り|足湯|中華街)(?:[（(][^）)]*[）)])?$/.test(
+    /(?:公園|庭園|神社|大社|神宮|寺院|図書館|駅|美術館|博物館|記念館|書店|マーケット|細道|裏通り|ホテル|モール|通り|足湯|中華街|古墳|遺跡|墓群|周堤墓|史跡)(?:[（(][^）)]*[）)])?$/.test(
       spotName.trim()
     );
   const isPrimaryBathingOnsen =
     /(?:温泉|共同浴場|銭湯|公衆浴場)/.test(spotName) &&
     /(?:掛け流し|かけ流し|入浴\d|日帰り温泉|日帰り入浴)/.test(actualSpotDesc);
   const isDiningOrFoodShop =
-    spotHasFoodShopName ||
-    (!isShrineOrTemple &&
-      !isOnsenVenue &&
-      !isPrimaryBathingOnsen &&
-      !isHistoricRuinsSite &&
-      !isFreeArcadeMarket &&
-      !isNonFoodVenueName &&
-      !/外観見学/.test(actualSpotDesc) &&
-      /(?:ランチ|モーニング|名物|名産|味わえる|和洋菓子|洋菓子|和菓子|カステラ|焼き菓子|焼菓子|菓子専門店|スイーツ|菓子店|菓子処|喫茶店|甘味処|食事処|直売店|直売所|直売市場|魚市場|漁協直営|海産物|牡蠣|イタリア料理|フランス料理|郷土料理|中国料理|中華料理|町中華|ラーメン|沖縄そば|旬の和食|釜めし|銘菓|ちくわ|練り物|ロールケーキ|ケーキ|パン屋|ベーカリー|定食|丼もの|お土産|珈琲|手打ちそば|手打ち蕎麦|だんごの専門店|ご当地ハンバーガー|クラフトビール|自家焙煎|スペシャルティコーヒー|コーヒー専門店|珈琲専門店|コーヒースタンド|ハンドドリップ|イタリアンカフェ|隠れ家カフェ|一軒家カフェ|古民家カフェ|温浴カフェ|パティスリー＆カフェ|カフェ・食堂|カフェ＆食堂|カフェ＆ギャラリー|カフェ・ギャラリー|ギャラリーカフェ|茶房・ギャラリー|にあるカフェ|そばにあるカフェ|カフェです)/i.test(
-        actualSpotDesc
-      ));
+    !isShrineOrTemple &&
+    (spotHasFoodShopName ||
+      (!isOnsenVenue &&
+        !isPrimaryBathingOnsen &&
+        !isHistoricRuinsSite &&
+        !isFreeArcadeMarket &&
+        !isNonFoodVenueName &&
+        !/外観見学/.test(actualSpotDesc) &&
+        /(?:ランチ|モーニング|名物|名産|味わえる|和洋菓子|洋菓子|和菓子|栗菓子|カステラ|焼き菓子|焼菓子|菓子専門店|たい焼き|ぜんざいの専門店|飴の老舗|駄菓子|クレープ専門店|ジェラート専門店|アイスクリームダイナー|おからドーナツ|どうぶつドーナツ|スイーツ|菓子店|菓子処|喫茶店|甘味処|甘味の専門店|茶寮|老舗茶舗|抹茶ソフト|食事処|直売店|直売所|直営店|直売市場|魚市場|漁協直営|海産物|牡蠣|イタリア料理|イタリアンレストラン|イタリアンダイニング|薪窯ピッツァ＆|フランス料理|郷土料理|中国料理|中華料理|町中華|桜鍋|馬肉鍋|お好み焼き?の名店|とじないかつ丼|ラーメン|沖縄そば|旬の和食|釜めし|銘菓|ちくわ|練り物|ロールケーキ|ケーキ|パン屋|ベーカリー|定食|丼もの|お土産|珈琲|手打ち(?:信州|二八|十割)?そば|手打ち(?:信州|二八|十割)?蕎麦|老舗蕎麦処|蕎麦処|そば処|手打ち(?:讃岐)?うどん|讃岐うどん|麺処|だんごの専門店|ご当地ハンバーガー|クラフトビール|老舗酒造|老舗酒蔵|自家焙煎|スペシャルティコーヒー|コーヒー専門店|珈琲専門店|コーヒースタンド|ハンドドリップ|イタリアンカフェ|隠れ家カフェ|一軒家カフェ|古民家カフェ|温浴カフェ|パティスリー＆カフェ|カフェ・食堂|カフェ＆食堂|カフェ＆ギャラリー|カフェ・ギャラリー|ギャラリーカフェ|茶房・ギャラリー|兼カフェ|カフェ兼|にあるカフェ|そばにあるカフェ|カフェです)/i.test(
+          actualSpotDesc
+        )));
   if (isDiningOrFoodShop && !isFacilityOrCraftShop && !isOnsenVenue && !isHistoricRuinsSite) {
     const spotNameHasCafeWord =
       /(?:カフェ|喫茶|珈琲|コーヒー|coffee|caf[eé]|茶屋|ティールーム|ロースタリー|roastery)/i.test(
@@ -1261,6 +1274,26 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
         : /栗きんとん/.test(actualSpotDesc)
           ? "栗きんとん・甘味処"
           : "甘味処";
+    } else if (
+      !/(?:名物|名産|銘菓)/.test(actualSpotDesc) &&
+      /(?:イタリアンレストラン|イタリアンダイニング)/.test(actualSpotDesc)
+    ) {
+      diningFocus = /カフェ|caf[eé]/i.test(actualSpotDesc)
+        ? "イタリアン・カフェ"
+        : "イタリアン";
+    } else if (
+      !/(?:名物|名産|銘菓)/.test(actualSpotDesc) &&
+      (/(?:ピッツァ|ピザ)/.test(spotName) ||
+        /薪窯ピッツァ＆/.test(actualSpotDesc)) &&
+      /カフェ|caf[eé]/i.test(actualSpotDesc)
+    ) {
+      diningFocus = "ピッツァ・カフェ";
+    } else if (
+      !/(?:名物|名産|銘菓)/.test(actualSpotDesc) &&
+      !spotNameHasCafeWord &&
+      /(?:たい焼き)/.test(actualSpotDesc)
+    ) {
+      diningFocus = /甘味/.test(actualSpotDesc) ? "たい焼き・甘味" : "たい焼き";
     } else if (!spotNameHasCafeWord && /(?:喫茶店|純喫茶)/.test(actualSpotDesc)) {
       diningFocus = "喫茶";
     } else if (
@@ -1268,7 +1301,9 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
       /(?:カフェ|cafe)/i.test(actualSpotDesc) &&
       !/(?:名物|名産|銘菓)/.test(actualSpotDesc)
     ) {
-      if (
+      if (/和紙/.test(actualSpotDesc) && /(?:兼カフェ|カフェ兼)/.test(actualSpotDesc)) {
+        diningFocus = "和紙・カフェ";
+      } else if (
         /(?:和カフェ|和スイーツ|抹茶|団子|だんご)/.test(actualSpotDesc) &&
         /(?:甘味|茶房|和カフェ)/.test(`${spotName} ${actualSpotDesc}`)
       ) {
@@ -1276,6 +1311,12 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
           /抹茶/.test(actualSpotDesc) && /和スイーツ/.test(actualSpotDesc)
             ? "和カフェ・抹茶スイーツ"
             : "和カフェ・スイーツ";
+      } else if (
+        /茶寮/.test(combinedText) &&
+        /(?:甘味|ぜんざい|抹茶)/.test(actualSpotDesc) &&
+        !/(?:うどん|そば|蕎麦)/.test(spotName)
+      ) {
+        diningFocus = "茶寮・甘味";
       } else {
         diningFocus = "カフェ";
       }
@@ -1330,7 +1371,7 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
         : "沖縄そば";
     } else if (
       (/(?<!焼き?|中華|沖縄|油|まぜ)(?:そば|蕎麦)/.test(spotName) ||
-        /(?:手打ちそば|手打ち蕎麦|十割そば|二八そば|ざるそば|もりそば|かけそば|おろしそば|出雲そば|割子そば|板そば|田舎そば|蕎麦[処屋店])/.test(
+        /(?:手打ち(?:信州|二八|十割)?そば|手打ち(?:信州|二八|十割)?蕎麦|十割そば|二八そば|ざるそば|もりそば|かけそば|おろしそば|出雲そば|割子そば|板そば|田舎そば|蕎麦[処屋店]|そば処)/.test(
           actualSpotDesc
         ) ||
         /(?:「[^」]*(?<!焼き?|中華|沖縄|油|まぜ)(?:そば|蕎麦)」|名物の[^。]*(?<!焼き?|中華|沖縄|油|まぜ)(?:そば|蕎麦))/.test(
@@ -1356,7 +1397,7 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
       }
     } else if (
       (/(?:うどん)/.test(spotName) ||
-        /(?:手打ちうどん|讃岐うどん|釜あげうどん|伊勢うどん|稲庭うどん|水沢うどん|うどん[処屋店])/.test(
+        /(?:手打ち(?:讃岐)?うどん|讃岐うどん|釜あげうどん|伊勢うどん|稲庭うどん|水沢うどん|うどん[処屋店])/.test(
           actualSpotDesc
         )) &&
       !/(?:カフェ|喫茶|レストラン|ケーキ|スイーツ|パン|ベーカリー|菓子|cafe|coffee)/i.test(
@@ -1541,6 +1582,91 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
       } else {
         diningFocus = "メニュー";
       }
+    } else if (
+      !/(?:名物|名産|銘菓)/.test(actualSpotDesc) &&
+      !spotNameHasCafeWord &&
+      !/(?:うどん|そば|蕎麦)/.test(spotName) &&
+      /ぜんざいの専門店/.test(actualSpotDesc)
+    ) {
+      diningFocus = "ぜんざい・甘味";
+    } else if (
+      !/(?:名物|名産|銘菓)/.test(actualSpotDesc) &&
+      /茶寮/.test(combinedText) &&
+      /(?:甘味|菓子|抹茶)/.test(actualSpotDesc) &&
+      !/(?:うどん|そば|蕎麦)/.test(spotName)
+    ) {
+      diningFocus = "茶寮・甘味";
+    } else if (
+      !/(?:名物|名産|銘菓)/.test(actualSpotDesc) &&
+      /(?:栗菓子|栗落雁)/.test(actualSpotDesc)
+    ) {
+      diningFocus = "栗菓子・和菓子";
+    } else if (
+      !/(?:名物|名産|銘菓)/.test(actualSpotDesc) &&
+      /(?:飴の老舗|組飴|駄菓子)/.test(actualSpotDesc)
+    ) {
+      diningFocus = /駄菓子/.test(actualSpotDesc) ? "駄菓子" : "和菓子・飴";
+    } else if (
+      !/(?:名物|名産|銘菓)/.test(actualSpotDesc) &&
+      /老舗茶舗/.test(actualSpotDesc)
+    ) {
+      diningFocus = /抹茶ソフト/.test(actualSpotDesc)
+        ? "茶舗・抹茶スイーツ"
+        : "日本茶・茶舗";
+    } else if (
+      !/(?:名物|名産|銘菓)/.test(actualSpotDesc) &&
+      (/(?:ジェラテリア)/.test(spotName) ||
+        /ジェラート専門店/.test(actualSpotDesc))
+    ) {
+      diningFocus = "ジェラート";
+    } else if (
+      !/(?:名物|名産|銘菓)/.test(actualSpotDesc) &&
+      /アイスクリームダイナー/.test(actualSpotDesc)
+    ) {
+      diningFocus = /ドーナツ/.test(actualSpotDesc)
+        ? "アイスクリーム・ドーナツ"
+        : "アイスクリーム";
+    } else if (
+      !/(?:名物|名産|銘菓)/.test(actualSpotDesc) &&
+      /クレープ専門店/.test(combinedText)
+    ) {
+      diningFocus = "クレープ";
+    } else if (
+      !/(?:名物|名産|銘菓)/.test(actualSpotDesc) &&
+      /(?:おからドーナツ|どうぶつドーナツ)/.test(combinedText) &&
+      !/(?:珈琲|コーヒー)/.test(actualSpotDesc)
+    ) {
+      diningFocus = /甘味/.test(actualSpotDesc) ? "ドーナツ・甘味" : "ドーナツ";
+    } else if (
+      !/(?:名物|名産|銘菓)/.test(actualSpotDesc) &&
+      !spotNameHasCafeWord &&
+      !/(?:カフェ|喫茶|caf[eé])/i.test(actualSpotDesc) &&
+      /(?:老舗酒蔵|老舗酒造)/.test(actualSpotDesc)
+    ) {
+      const baseSakeFocus = /直売/.test(actualSpotDesc)
+        ? "酒蔵・直売"
+        : "酒蔵・地酒";
+      diningFocus = /登録有形文化財/.test(actualSpotDesc)
+        ? `${baseSakeFocus}・登録有形文化財`
+        : baseSakeFocus;
+    } else if (/(?:桜鍋|馬肉鍋)/.test(actualSpotDesc)) {
+      diningFocus = "桜鍋・名物";
+    } else if (
+      /お好み焼/.test(spotName) ||
+      /お好み焼き?の名店/.test(actualSpotDesc)
+    ) {
+      diningFocus = "お好み焼き";
+    } else if (
+      /かつ丼/.test(spotName) ||
+      /とじないかつ丼/.test(actualSpotDesc)
+    ) {
+      diningFocus = "かつ丼";
+    } else if (
+      !/(?:名物|名産|銘菓)/.test(actualSpotDesc) &&
+      /直営店/.test(actualSpotDesc) &&
+      /お土産|明太子/.test(actualSpotDesc)
+    ) {
+      diningFocus = "直営店・お土産";
     } else if (
       !/(?:名物|名産|銘菓)/.test(actualSpotDesc) &&
       /(?:ハンバーガー|パスタ|ピザ|ピッツァ|定食|プレート|カレー)/.test(
@@ -1946,13 +2072,25 @@ export function buildSpotSeoMetadata(
         ? `${shortPref}・${cleanSpotCity}`
         : cleanSpotCity;
   } else if (resolvedSpotArea) {
-    spotRegionTag =
+    if (
       shortPref &&
       resolvedSpotArea !== areaInfo.prefecture &&
       !resolvedSpotArea.includes(shortPref) &&
       !spotContainsPref
-        ? `${shortPref}・${resolvedSpotArea}`
-        : resolvedSpotArea;
+    ) {
+      spotRegionTag = `${shortPref}・${resolvedSpotArea}`;
+    } else if (
+      shortPref &&
+      resolvedSpotArea.includes(shortPref) &&
+      resolvedSpotArea !== areaInfo.prefecture &&
+      resolvedSpotArea !== shortPref &&
+      cleanSpotCity &&
+      !resolvedSpotArea.includes(cityCore)
+    ) {
+      spotRegionTag = `${resolvedSpotArea}・${cleanSpotCity}`;
+    } else {
+      spotRegionTag = resolvedSpotArea;
+    }
   } else {
     spotRegionTag = areaInfo.prefecture || "";
   }
