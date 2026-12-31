@@ -1078,16 +1078,22 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
     /(?:御茶屋跡|酒造跡|城跡|城址|陣屋跡)/.test(spotName) &&
     !/(?:カフェ|食堂|レストラン|喫茶|直売)/.test(spotName);
   const isInFacilitySpecialtyShop =
-    /(?:COFFEE|珈琲|カフェ|caf[eé])/i.test(spotName) ||
+    /(?:COFFEE|珈琲|カフェ|caf[eé]|チョコレート専門店)/i.test(spotName) ||
     /(?:1階|一階)にある(?:自家焙煎)?(?:スペシャルティコーヒー専門店|コーヒー専門店|珈琲専門店|カフェ|レストラン)/.test(
+      actualSpotDesc
+    ) ||
+    /(?:ブック＆カフェ|ブック&カフェ|コーヒースタンドも併設|Bean to Bar.*チョコレート専門店)/.test(
       actualSpotDesc
     );
   const actualSpotDescWithoutNearbyFacility = actualSpotDesc.replace(
     /(?:美術館|博物館|博物苑|資料館)(?:の(?:近く|そば|隣|向かい|前|周辺|目の前)|から徒歩)/g,
     ""
   );
+  const isBookstoreSpot = /(?:蔦屋書店|専門書店|独立(?:系)?古?書店|ブック＆カフェ|ブック&カフェ)/.test(
+    combinedText
+  );
   const isFacilityOrCraftShop =
-    /(?:ファクトリーショップ|蔦屋書店|専門書店)/.test(combinedText) ||
+    /(?:ファクトリーショップ|蔦屋書店|専門書店|独立(?:系)?古?書店)/.test(combinedText) ||
     (/(?:美術館|博物館|博物苑|資料館|文化発信拠点)/.test(
       `${spotName} ${actualSpotDescWithoutNearbyFacility}`
     ) &&
@@ -1218,7 +1224,7 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
         !isFreeArcadeMarket &&
         !isNonFoodVenueName &&
         !/外観見学/.test(actualSpotDesc) &&
-        /(?:ランチ|モーニング|名物|名産|味わえる|和洋菓子|洋菓子|和菓子|栗菓子|カステラ|焼き菓子|焼菓子|菓子専門店|たい焼き|ぜんざいの専門店|飴の老舗|駄菓子|クレープ専門店|ジェラート専門店|アイスクリームダイナー|おからドーナツ|どうぶつドーナツ|スイーツ|菓子店|菓子処|喫茶店|甘味処|甘味の専門店|茶寮|老舗茶舗|抹茶ソフト|食事処|直売店|直売所|直営店|直売市場|魚市場|漁協直営|海産物|牡蠣|イタリア料理|イタリアンレストラン|イタリアンダイニング|薪窯ピッツァ＆|フランス料理|郷土料理|中国料理|中華料理|町中華|桜鍋|馬肉鍋|お好み焼き?の名店|とじないかつ丼|ラーメン|沖縄そば|旬の和食|釜めし|銘菓|ちくわ|練り物|ロールケーキ|ケーキ|パン屋|ベーカリー|定食|丼もの|お土産|珈琲|手打ち(?:信州|二八|十割)?そば|手打ち(?:信州|二八|十割)?蕎麦|老舗蕎麦処|蕎麦処|そば処|手打ち(?:讃岐)?うどん|讃岐うどん|麺処|だんごの専門店|ご当地ハンバーガー|クラフトビール|老舗酒造|老舗酒蔵|自家焙煎|スペシャルティコーヒー|コーヒー専門店|珈琲専門店|コーヒースタンド|ハンドドリップ|イタリアンカフェ|隠れ家カフェ|一軒家カフェ|古民家カフェ|温浴カフェ|パティスリー＆カフェ|カフェ・食堂|カフェ＆食堂|カフェ＆ギャラリー|カフェ・ギャラリー|ギャラリーカフェ|茶房・ギャラリー|兼カフェ|カフェ兼|にあるカフェ|そばにあるカフェ|カフェです)/i.test(
+        /(?:ランチ|モーニング|名物|名産|味わえる|和洋菓子|洋菓子|和菓子|栗菓子|カステラ|焼き菓子|焼菓子|菓子専門店|チョコレート専門店|たい焼き|ぜんざいの専門店|飴の老舗|駄菓子|クレープ専門店|ジェラート専門店|アイスクリームダイナー|おからドーナツ|どうぶつドーナツ|スイーツ|菓子店|菓子処|喫茶店|甘味処|甘味の専門店|茶寮|老舗茶舗|抹茶ソフト|食事処|直売店|直売所|直営店|直売市場|魚市場|漁協直営|海産物|牡蠣|イタリア料理|イタリアンレストラン|イタリアンダイニング|薪窯ピッツァ＆|フランス料理|郷土料理|ご当地グルメ|老舗洋食店|洋食店|中国料理|中華料理|町中華|桜鍋|馬肉鍋|お好み焼き?の名店|とじないかつ丼|ラーメン|沖縄そば|旬の和食|釜めし|銘菓|ちくわ|練り物|ロールケーキ|ケーキ|パン屋|ベーカリー|定食|丼もの|お土産|珈琲|手打ち(?:信州|二八|十割)?そば|手打ち(?:信州|二八|十割)?蕎麦|老舗蕎麦処|蕎麦処|そば処|手打ち(?:讃岐)?うどん|讃岐うどん|麺処|だんごの専門店|ご当地ハンバーガー|クラフトビール|老舗酒造|老舗酒蔵|自家焙煎|スペシャルティコーヒー|コーヒー専門店|珈琲専門店|コーヒースタンド|ハンドドリップ|イタリアンカフェ|隠れ家カフェ|一軒家カフェ|古民家カフェ|温浴カフェ|パティスリー＆カフェ|カフェ・食堂|カフェ＆食堂|カフェ＆ギャラリー|カフェ・ギャラリー|ギャラリーカフェ|茶房・ギャラリー|兼カフェ|カフェ兼|にあるカフェ|そばにあるカフェ|カフェです)/i.test(
           actualSpotDesc
         )));
   if (isDiningOrFoodShop && !isFacilityOrCraftShop && !isOnsenVenue && !isHistoricRuinsSite) {
@@ -1320,6 +1326,11 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
       } else {
         diningFocus = "カフェ";
       }
+    } else if (
+      /(?:老舗洋食店|洋食店)/.test(actualSpotDesc) &&
+      !/(?:名物|名産|銘菓)/.test(actualSpotDesc)
+    ) {
+      diningFocus = /ランチ/.test(actualSpotDesc) ? "洋食・ランチ" : "洋食";
     } else if (
       /ランチ/.test(actualSpotDesc) &&
       !/(?:名物|名産|銘菓)/.test(actualSpotDesc)
@@ -1521,7 +1532,7 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
           ? "珈琲・ドーナツ・焼き菓子"
           : "珈琲・ドーナツ";
       } else if (/スイーツ/.test(actualSpotDesc)) {
-        diningFocus = /(?:自家焙煎|スペシャルティコーヒー|ハンドドリップ|ロースタリー|roastery|(?:珈琲|コーヒー)(?:が人気|も人気|を味わ))/i.test(
+        diningFocus = /(?:自家焙煎|スペシャルティコーヒー|ハンドドリップ|ロースタリー|roastery|(?:珈琲|コーヒー)(?:が人気|も人気|を味わ|や|と))/i.test(
           combinedText
         )
           ? "珈琲・スイーツ"
@@ -1613,6 +1624,13 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
       diningFocus = /抹茶ソフト/.test(actualSpotDesc)
         ? "茶舗・抹茶スイーツ"
         : "日本茶・茶舗";
+    } else if (
+      !/(?:名物|名産|銘菓)/.test(actualSpotDesc) &&
+      /チョコレート専門店/.test(combinedText)
+    ) {
+      diningFocus = /カフェ|caf[eé]/i.test(combinedText)
+        ? "チョコレート・カフェ"
+        : "チョコレート";
     } else if (
       !/(?:名物|名産|銘菓)/.test(actualSpotDesc) &&
       (/(?:ジェラテリア)/.test(spotName) ||
@@ -1828,15 +1846,21 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
   if (
     !isShrineOrTemple &&
     !isFacilityOrCraftShop &&
-    (/(?:温泉|共同浴場|銭湯|公衆浴場)/.test(spotName) ||
-      (/湯$/.test(spotName.trim()) && /(?:源泉かけ流し温泉|源泉掛け流し温泉|掛け流し温泉|かけ流し温泉)/.test(actualSpotDesc))) &&
-    /(?:掛け流し|かけ流し|日帰り入浴|日帰り温泉|入浴|露天風呂|大浴場|大衆浴場|浴場|大人\d+円)/.test(
+    (/(?:温泉|共同浴場|銭湯|公衆浴場|の湯)/.test(spotName) ||
+      /(?:外湯|立ち寄り湯|共同浴場|天然温泉施設|天然砂むし温泉|日帰り温泉\d)/.test(
+        actualSpotDesc
+      ) ||
+      (/湯$/.test(spotName.trim()) &&
+        /(?:源泉かけ流し温泉|源泉掛け流し温泉|掛け流し温泉|かけ流し温泉|立ち寄り湯|共同浴場)/.test(
+          actualSpotDesc
+        ))) &&
+    /(?:掛け流し|かけ流し|日帰り入浴|日帰り温泉|入浴|露天風呂|大浴場|大衆浴場|浴場|外湯|立ち寄り湯|家族湯|貸切風呂|天然温泉|砂むし温泉|共同浴場|大人\d+円)/.test(
       actualSpotDesc
     ) &&
     !/(?:足湯施設|スキンケア|美肌研究所)/.test(combinedText) &&
     !(
       /無料.*足湯|足湯.*無料/.test(actualSpotDesc) &&
-      !/(?:大浴場|大衆浴場|露天風呂)/.test(actualSpotDesc)
+      !/(?:大浴場|大衆浴場|露天風呂|共同浴場|外湯|立ち寄り湯)/.test(actualSpotDesc)
     )
   ) {
     const onsenHoursLabel =
@@ -1845,11 +1869,17 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
         : facilityHoursLabel;
     const onsenFocus = /(?:掛け流し|かけ流し)/.test(actualSpotDesc)
       ? "掛け流し温泉"
-      : /(?:日帰り温泉|日帰り入浴)/.test(actualSpotDesc)
-        ? "日帰り温泉"
-        : /共同浴場/.test(combinedText)
-          ? "共同浴場"
-          : "温泉";
+      : /砂むし温泉/.test(actualSpotDesc)
+        ? "砂むし温泉"
+        : /(?:日帰り温泉|日帰り入浴)/.test(actualSpotDesc)
+          ? "日帰り温泉"
+          : /共同浴場/.test(combinedText)
+            ? "共同浴場"
+            : /外湯/.test(actualSpotDesc)
+              ? "外湯・温泉"
+              : /立ち寄り湯/.test(actualSpotDesc)
+                ? "立ち寄り湯"
+                : "温泉";
     const onsenAshiyuPrefix = /(?:無料の?足湯|足湯.*無料)/.test(actualSpotDesc)
       ? "無料足湯・"
       : "";
@@ -1885,7 +1915,25 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
     }
     return `${heritageMatch[1]}・見どころ・アクセス`;
   }
+  const bookstoreFocus = isBookstoreSpot
+    ? /(?:カフェ|caf[eé]|コーヒースタンド)/i.test(actualSpotDesc)
+      ? "書店・カフェ"
+      : /古書店/.test(actualSpotDesc)
+        ? "独立書店・古書"
+        : "専門書店・展示"
+    : "";
   if (/(?:\d{1,2}:\d{2}|営業|開館時間)/.test(actualSpotDesc)) {
+    if (bookstoreFocus) {
+      return `${facilityHoursLabel}・${bookstoreFocus}・アクセス`;
+    }
+    if (/直営ショップ/.test(actualSpotDesc)) {
+      return /(?:伝統|木枡)/.test(actualSpotDesc)
+        ? `${facilityHoursLabel}・直営ショップ・お土産・アクセス`
+        : `${facilityHoursLabel}・直営ショップ・アクセス`;
+    }
+    if (/(?:無料の?足湯|足湯.*無料)/.test(actualSpotDesc) && /(?:歴史|展示)/.test(actualSpotDesc)) {
+      return `${facilityHoursLabel}・歴史展示・無料足湯・アクセス`;
+    }
     if (/(?:休憩|コミュニティスペース|交流拠点)/.test(actualSpotDesc)) {
       return `${facilityHoursLabel}・休憩・交流スペース・アクセス`;
     }
@@ -1901,6 +1949,38 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
     return /交流広場/.test(actualSpotDesc)
       ? "展示・交流広場・アクセス"
       : "展示・建築・アクセス";
+  }
+  if (bookstoreFocus) {
+    return `${bookstoreFocus}・アクセス`;
+  }
+  if (/(?:ヴィンテージショップ|ヴィンテージ＆セレクトショップ)/.test(actualSpotDesc)) {
+    return "ヴィンテージ・セレクトショップ・アクセス";
+  }
+  if (/ガラス工房/.test(combinedText)) {
+    return /カフェ/.test(actualSpotDesc)
+      ? "ガラス工房・カフェ・アクセス"
+      : "ガラス工房・アクセス";
+  }
+  if (/お茶の複合施設/.test(actualSpotDesc) && /カフェ・ショップ/.test(actualSpotDesc)) {
+    return "日本茶・カフェ・ショップ・アクセス";
+  }
+  if (/伝統工芸品/.test(actualSpotDesc) && /実演工房/.test(actualSpotDesc)) {
+    return "伝統工芸・展示・アクセス";
+  }
+  if (/プラネタリウム/.test(combinedText)) {
+    return "プラネタリウム・展示・アクセス";
+  }
+  if (/美術館/.test(combinedText) && !isInFacilitySpecialtyShop && !isGalleryCafe) {
+    return "美術展示・見どころ・アクセス";
+  }
+  if (
+    /(?:博物館|資料館|記念館|文学館|歴史館)/.test(
+      `${spotName} ${actualSpotDescWithoutNearbyFacility}`
+    ) &&
+    !isInFacilitySpecialtyShop &&
+    !isShrineOrTemple
+  ) {
+    return "展示・見どころ・アクセス";
   }
   if (/お遍路宿/.test(actualSpotDesc) && /地域交流スペース/.test(actualSpotDesc)) {
     return "お遍路宿・地域交流スペース・アクセス";
@@ -2517,6 +2597,16 @@ export function buildSpotSeoMetadata(
           : []),
         ...(spotBaseName === "五味の市"
           ? ["五味の市 牡蠣", "日生 五味の市", "日生 牡蠣"]
+          : []),
+        ...(spotBaseName === "おび天蔵"
+          ? ["おび天 蔵", "おび天 蔵 飫肥", "おび天 蔵 日南"]
+          : []),
+        ...(spotBaseName.endsWith("珈琲") && !spotName.endsWith("店")
+          ? [`${spotBaseName}店`]
+          : []),
+        ...(spotName.includes("モンブラン") &&
+        /(?:発祥|初めて)/.test(`${spotName} ${actualSpotDesc}`)
+          ? ["モンブラン 元祖", "元祖 モンブラン", "自由が丘 モンブラン 元祖"]
           : []),
         ...(spotBaseName.includes("瓦そば")
           ? [
