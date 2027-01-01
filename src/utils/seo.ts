@@ -1044,7 +1044,7 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
     !/(?:パン|麦|菓子|ケーキ|スイーツ|珈琲|コーヒー|麺|そば|蕎麦|うどん|チーズ|味噌|抹茶|チョコレート|ビール)工房/.test(
       combinedText
     ) &&
-    !/(?:店内の工房|専用工房|店内工房|自家焙煎工房|石臼挽きの.*工房)/.test(
+    !/(?:店内の工房|専用工房|店内工房|自家焙煎工房|石臼挽きの.*工房|工房で焼|工房で手作り|農産物直売所)/.test(
       actualSpotDesc
     );
   const isGalleryCafe =
@@ -1092,14 +1092,21 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
   const isBookstoreSpot = /(?:蔦屋書店|専門書店|独立(?:系)?古?書店|ブック＆カフェ|ブック&カフェ)/.test(
     combinedText
   );
+  const isExhibitionSaleFacility =
+    !/(?:食堂|レストラン|ランチ|喫茶|カフェ|caf[eé]|ベーカリー|パン屋|うどん|そば|蕎麦|ラーメン)/i.test(
+      combinedText
+    ) &&
+    (/(?:伝統産業会館|工芸館|陶芸館)/.test(spotName) ||
+      /(?:展示・販売施設|作品の展示・販売)/.test(actualSpotDesc));
   const isFacilityOrCraftShop =
     /(?:ファクトリーショップ|蔦屋書店|専門書店|独立(?:系)?古?書店)/.test(combinedText) ||
+    isExhibitionSaleFacility ||
     (/(?:美術館|博物館|博物苑|資料館|文化発信拠点)/.test(
       `${spotName} ${actualSpotDescWithoutNearbyFacility}`
     ) &&
       !isInFacilitySpecialtyShop) ||
     (/案内所/.test(combinedText) &&
-      !/(?:カフェ|珈琲|コーヒー)/i.test(combinedText)) ||
+      !/(?:カフェ|珈琲|コーヒー|物産拠点|物産館|特産品)/i.test(combinedText)) ||
     (/記念館/.test(spotName) &&
       !/(?:カフェ|食堂|レストラン|菓子)/.test(spotName)) ||
     (/ギャラリー/.test(combinedText) && !isGalleryCafe) ||
@@ -1215,8 +1222,15 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
   const isPrimaryBathingOnsen =
     /(?:温泉|共同浴場|銭湯|公衆浴場)/.test(spotName) &&
     /(?:掛け流し|かけ流し|入浴\d|日帰り温泉|日帰り入浴)/.test(actualSpotDesc);
+  const isLocalSpecialtyHub =
+    /(?:特産館|物産館|物産センター|特産品ショップ)/.test(spotName) ||
+    /(?:特産品ショップ|物産館|観光物産館|総合物産館|観光物産センター|観光交流・物産拠点|観光・物産拠点)/.test(
+      actualSpotDesc.replace(/隣接する[^。]*(?:特産館|物産館)/g, "")
+    );
   const isDiningOrFoodShop =
     !isShrineOrTemple &&
+    !isLocalSpecialtyHub &&
+    !isExhibitionSaleFacility &&
     (spotHasFoodShopName ||
       (!isOnsenVenue &&
         !isPrimaryBathingOnsen &&
@@ -1753,17 +1767,33 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
   const isParkOrGarden =
     /(?:公園|緑地|植物園|庭園|ラベンダー園|花公園|バラ園|フラワーパーク)/.test(spotName) &&
     !/(?:神社|大社|神宮)/.test(spotName) &&
-    /(?:入園自由|終日散策自由|散策自由|24時間開放|終日開放|常時開放|無料開放|終日見学自由|見学自由|入園無料|芝生広場|広い芝生|芝生|桜|イチョウ|銀杏|紅葉|噴水|ラベンダー)/.test(
+    /(?:入園自由|終日散策自由|散策自由|24時間開放|終日開放|常時開放|無料開放|終日見学自由|見学自由|入園無料|芝生広場|広い芝生|芝生|桜|イチョウ|銀杏|紅葉|噴水|ラベンダー|遊歩道|広場|展望|水辺|自然豊か|親水公園|海浜公園|総合公園|近隣公園|街区公園|市民公園)/.test(
       actualSpotDesc
     );
-  if (isParkOrGarden) {
+  const heritageMatchEarly = actualSpotDesc.match(
+    /((?<!人間)国宝|世界文化遺産|世界自然遺産|世界遺産|重要文化財|重要有形民俗文化財|重要無形民俗文化財|重要伝統的建造物群保存地区|登録有形文化財|有形文化財|特別天然記念物|天然記念物|特別史跡|史跡|特別名勝|名勝|(?:国|都|道|府|県|市|町|村)指定(?:保護)?文化財|重要遺跡)/
+  );
+  if (
+    /(?:展望台|展望塔|展望室|展望広場)/.test(spotName) &&
+    !/(?:国宝|重要文化財|登録有形文化財)/.test(actualSpotDesc)
+  ) {
+    return /(?:24時間開放|終日開放|常時開放|終日散策自由|見学自由|入場無料|入館無料)/.test(
+      actualSpotDesc
+    )
+      ? "眺望・開放・アクセス"
+      : "眺望・見どころ・アクセス";
+  }
+  if (isParkOrGarden && !heritageMatchEarly) {
     const parkFreeMatch = actualSpotDesc.match(
       /(終日散策自由|散策自由|24時間開放|終日開放|常時開放|無料開放|終日見学自由|見学自由|入園自由|入園無料)/
     );
     if (parkFreeMatch) {
       return `${parkFreeMatch[1]}・見どころ・アクセス`;
     }
-    return "見どころ・徒歩アクセス";
+    if (/(?:展望台|展望塔|一望)/.test(actualSpotDesc)) {
+      return "眺望・見どころ・アクセス";
+    }
+    return "見どころ・散策・アクセス";
   }
   const isParkGardenOrCastle =
     /(?:庭園|公園|緑地|植物園|花公園|バラ園|フラワーパーク|城跡|城址)/.test(
@@ -1793,9 +1823,7 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
                   ? "見学時間"
                   : "開園時間"
           : "営業時間";
-  const heritageMatch = actualSpotDesc.match(
-    /((?<!人間)国宝|重要文化財|登録有形文化財|有形文化財|特別史跡|史跡|特別名勝|世界遺産|名勝)/
-  );
+  const heritageMatch = heritageMatchEarly;
   const heritageLabel =
     heritageMatch && !spotName.includes(heritageMatch[1])
       ? heritageMatch[1]
@@ -1892,19 +1920,38 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
     return `${onsenAshiyuPrefix}${onsenFocus}・アクセス`;
   }
   if (
-    !isFacilityOrCraftShop &&
-    (/(?:特産館|物産館|物産センター|特産品ショップ)/.test(spotName) ||
-      /(?:特産品ショップ|物産館|観光物産館|総合物産館|観光物産センター)/.test(
-        actualSpotDesc.replace(/隣接する[^。]*(?:特産館|物産館)/g, "")
-      ))
+    isLocalSpecialtyHub ||
+    (!isFacilityOrCraftShop &&
+      (/(?:特産館|物産館|物産センター|特産品ショップ)/.test(spotName) ||
+        /(?:特産品ショップ|物産館|観光物産館|総合物産館|観光物産センター)/.test(
+          actualSpotDesc.replace(/隣接する[^。]*(?:特産館|物産館)/g, "")
+        )))
   ) {
     const specialtyLabel = /栗きんとん/.test(actualSpotDesc)
       ? "栗きんとん・お土産"
-      : "特産品・お土産";
+      : /特産品/.test(actualSpotDesc) && /お土産/.test(actualSpotDesc)
+        ? "特産品・お土産"
+        : /お土産/.test(actualSpotDesc)
+          ? "お土産"
+          : "特産品・お土産";
     if (/(?:\d{1,2}:\d{2}|営業)/.test(actualSpotDesc)) {
       return `営業時間・${specialtyLabel}・アクセス`;
     }
     return `${specialtyLabel}・アクセス`;
+  }
+  if (isExhibitionSaleFacility) {
+    const craftLabel = /備前焼/.test(combinedText)
+      ? "備前焼・お土産"
+      : /お土産/.test(actualSpotDesc)
+        ? "展示・お土産"
+        : "展示・販売";
+    if (/(?:\d{1,2}:\d{2}|営業|開館)/.test(actualSpotDesc)) {
+      return `${facilityHoursLabel}・${craftLabel}・アクセス`;
+    }
+    if (hasFixedHoliday) {
+      return `定休日・${craftLabel}・アクセス`;
+    }
+    return `${craftLabel}・アクセス`;
   }
   if (heritageMatch) {
     if (/(?:\d{1,2}:\d{2}|営業|開館時間)/.test(actualSpotDesc)) {
@@ -1964,7 +2011,7 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
   if (/お茶の複合施設/.test(actualSpotDesc) && /カフェ・ショップ/.test(actualSpotDesc)) {
     return "日本茶・カフェ・ショップ・アクセス";
   }
-  if (/伝統工芸品/.test(actualSpotDesc) && /実演工房/.test(actualSpotDesc)) {
+  if (/伝統的?工芸品/.test(actualSpotDesc) && /(?:実演|展示)/.test(actualSpotDesc)) {
     return "伝統工芸・展示・アクセス";
   }
   if (/プラネタリウム/.test(combinedText)) {
@@ -1974,13 +2021,29 @@ function resolveSpotTitleAngle(spotName: string, actualSpotDesc: string): string
     return "美術展示・見どころ・アクセス";
   }
   if (
-    /(?:博物館|資料館|記念館|文学館|歴史館)/.test(
+    /(?:博物館|資料館|記念館|文学館|歴史館|伝承館|展示館|ミュージアム|自然館)/.test(
       `${spotName} ${actualSpotDescWithoutNearbyFacility}`
     ) &&
     !isInFacilitySpecialtyShop &&
     !isShrineOrTemple
   ) {
     return "展示・見どころ・アクセス";
+  }
+  if (/(?:展望台|展望塔|展望室|展望広場)/.test(spotName)) {
+    return "眺望・見どころ・アクセス";
+  }
+  if (
+    !isShrineOrTemple &&
+    /(?:廃線|鉄路跡|陣屋跡|関跡|関所跡|城跡|城址|古墳|遺跡|石造倉庫|煉瓦建築|歴史的建造物|旧駅舎|近代建築)/.test(
+      combinedText
+    )
+  ) {
+    return "歴史・見どころ・アクセス";
+  }
+  if (isShrineOrTemple) {
+    return hasFixedHoliday
+      ? "定休日・由緒・見どころ・アクセス"
+      : "由緒・見どころ・アクセス";
   }
   if (/お遍路宿/.test(actualSpotDesc) && /地域交流スペース/.test(actualSpotDesc)) {
     return "お遍路宿・地域交流スペース・アクセス";
@@ -2600,6 +2663,16 @@ export function buildSpotSeoMetadata(
           : []),
         ...(spotBaseName === "おび天蔵"
           ? ["おび天 蔵", "おび天 蔵 飫肥", "おび天 蔵 日南"]
+          : []),
+        ...(spotBaseName === "備前焼伝統産業会館"
+          ? [
+              "備前焼 伝統 産業 会館",
+              "備前焼 伝統産業会館",
+              "伊部駅 備前焼",
+            ]
+          : []),
+        ...(spotBaseName === "二の丸館"
+          ? ["日出城 二の丸館", "日出町 二の丸館"]
           : []),
         ...(spotBaseName.endsWith("珈琲") && !spotName.endsWith("店")
           ? [`${spotBaseName}店`]
